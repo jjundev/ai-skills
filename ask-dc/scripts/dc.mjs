@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Standalone DCInside reader for the ask-dc skill. Needs only Node 18+ (built-in fetch).
 //   node dc.mjs list <galleryId> [--search K] [--recommend] [--page N] [--limit N] ...
-//   node dc.mjs read <postUrl> [--comment-limit N] [--content-limit N]
-// Prints a JSON array on stdout. On failure prints {"error":{code,message}} on stderr.
+//   node dc.mjs read <postUrl> [<postUrl> ...] [--comment-limit N] [--content-limit N]
+// Prints JSON on stdout. On failure prints {"error":{code,message}} on stderr.
 import { parseArgs } from 'node:util';
-import { DcError, listGallery, readPost } from '../adapter/http.js';
+import { DcError, listGallery, readPost, readPosts } from '../adapter/http.js';
 
 const EXIT_CODES = { ARG: 2, EMPTY: 3, NOT_FOUND: 4, AUTH: 5, BLOCKED: 5, NETWORK: 1 };
 
@@ -12,7 +12,7 @@ const USAGE = `usage:
   dc.mjs list <galleryId> [--search <keyword>] [--search-type <type>] [--recommend]
                           [--page <1-1000>] [--limit <1-50>] [--head <id>] [--sort <type>]
                           [--include-notices] [--mgallery | --mini]
-  dc.mjs read <postUrl> [--comment-limit <0-50>] [--content-limit <100-10000>]`;
+  dc.mjs read <postUrl> [<postUrl> ...] [--comment-limit <0-50>] [--content-limit <100-10000>]`;
 
 const LIST_OPTIONS = {
     search: { type: 'string' },
@@ -32,10 +32,12 @@ const READ_OPTIONS = {
     'content-limit': { type: 'string' },
 };
 
-function parse(args, options) {
+function parse(args, options, { allowMultiple = false } = {}) {
     const { values, positionals } = parseArgs({ args, options, allowPositionals: true, strict: true });
-    if (positionals.length !== 1) throw new DcError('ARG', `expected exactly one positional argument\n${USAGE}`);
-    return { values, target: positionals[0] };
+    if (allowMultiple ? positionals.length < 1 : positionals.length !== 1) {
+        throw new DcError('ARG', `expected ${allowMultiple ? 'at least one' : 'exactly one'} positional argument\n${USAGE}`);
+    }
+    return { values, target: positionals[0], targets: positionals };
 }
 
 async function run([command, ...args]) {
@@ -55,18 +57,23 @@ async function run([command, ...args]) {
         });
     }
     if (command === 'read') {
-        const { values, target } = parse(args, READ_OPTIONS);
-        return readPost(target, {
+        const { values, target, targets } = parse(args, READ_OPTIONS, { allowMultiple: true });
+        const options = {
             commentLimit: values['comment-limit'],
             contentLimit: values['content-limit'],
-        });
+        };
+        if (targets.length === 1) return readPost(target, options);
+        return readPosts(targets, options);
     }
     throw new DcError('ARG', USAGE);
 }
 
 try {
-    const rows = await run(process.argv.slice(2));
-    process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`);
+    const output = await run(process.argv.slice(2));
+    process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
+    if (output && !Array.isArray(output) && output.blocked) {
+        process.exitCode = EXIT_CODES[output.error?.code] ?? 5;
+    }
 } catch (error) {
     const code = error instanceof DcError ? error.code
         : String(error?.code ?? '').startsWith('ERR_PARSE_ARGS') ? 'ARG'

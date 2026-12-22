@@ -250,3 +250,61 @@ test('readPost keeps paging past a page of only deleted comments and ads', async
     const rows = await dc.readPost('https://gall.dcinside.com/board/view/?id=shaving&no=39837', { commentLimit: 10 });
     assert.deepEqual(rows.slice(1).map((r) => r.author), ['면갤러1', 'ㅇㅇ']);
 });
+
+test('readPost classifies Cloudflare 403 challenge as BLOCKED instead of NOT_FOUND', async () => {
+    const cfHtml = '<!DOCTYPE html><html><head><title>Just a moment...</title><script src="https://challenges.cloudflare.com/turnstile"></script></head></html>';
+    stubFetch([[() => true, { status: 403, headers: { 'cf-mitigated': 'challenge' }, body: cfHtml }]]);
+    await assert.rejects(
+        dc.readPost('https://gall.dcinside.com/board/view/?id=chicken&no=2418157'),
+        { code: 'BLOCKED', message: /Cloudflare anti-bot challenge \(HTTP 403\)/ },
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].init.headers.Referer, 'https://gall.dcinside.com/board/lists/?id=chicken&page=1');
+    assert.match(calls[0].init.headers['Accept-Language'], /^ko-KR/);
+});
+
+test('listGallery classifies Cloudflare challenge as BLOCKED', async () => {
+    stubFetch([[() => true, { status: 403, body: '<title>Just a moment...</title>' }]]);
+    await assert.rejects(
+        dc.listGallery('chicken'),
+        { code: 'BLOCKED', message: /Cloudflare anti-bot challenge/ },
+    );
+});
+
+test('readPosts runs sequentially, continues on NOT_FOUND, and aborts immediately on BLOCKED', async () => {
+    const urls = [
+        'https://gall.dcinside.com/board/view/?id=shaving&no=1',
+        'https://gall.dcinside.com/board/view/?id=shaving&no=2',
+        'https://gall.dcinside.com/board/view/?id=shaving&no=3',
+    ];
+    // Blocked on first URL throws immediately without fetching #2 or #3
+    stubFetch([[() => true, { status: 403, body: '<title>Just a moment...</title>' }]]);
+    await assert.rejects(dc.readPosts(urls, { commentLimit: 0 }), { code: 'BLOCKED' });
+    assert.equal(calls.length, 1);
+
+    // Partial success: #1 succeeds, #2 is blocked -> returns partial results and skips #3
+    calls = [];
+    stubFetch([
+        [(u) => u.includes('no=1'), { body: fixture('view-general.html') }],
+        [(u) => u.includes('no=2'), { status: 403, body: '<title>Just a moment...</title>' }],
+        [(u) => u.includes('no=3'), { body: fixture('view-general.html') }],
+    ]);
+    const partial = await dc.readPosts(urls, { commentLimit: 0 });
+    assert.equal(partial.blocked, true);
+    assert.equal(partial.error.code, 'BLOCKED');
+    assert.equal(partial.results.length, 1);
+    assert.equal(partial.results[0].ok, true);
+    assert.equal(calls.some((c) => c.url.includes('no=3')), false);
+
+    // NOT_FOUND on #1 does not abort #2
+    calls = [];
+    stubFetch([
+        [(u) => u.includes('no=1'), { status: 404, body: 'gone' }],
+        [(u) => u.includes('no=2'), { body: fixture('view-general.html') }],
+    ]);
+    const mixed = await dc.readPosts(urls.slice(0, 2), { commentLimit: 0 });
+    assert.equal(mixed.blocked, false);
+    assert.equal(mixed.results[0].ok, false);
+    assert.equal(mixed.results[0].error.code, 'NOT_FOUND');
+    assert.equal(mixed.results[1].ok, true);
+});

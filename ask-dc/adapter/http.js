@@ -6,12 +6,17 @@ import tls from 'node:tls';
 
 export const DCINSIDE_ORIGIN = 'https://gall.dcinside.com';
 const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
+const DEFAULT_HEADERS = {
+    'User-Agent': USER_AGENT,
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7',
+};
 const GALLERY_ID = /^[A-Za-z0-9_]{1,64}$/;
 const PATH_PREFIX = { G: '', M: '/mgallery', MI: '/mini' };
 const MAX_COMMENT_PAGES = 20;
 
 // Mutable so tests can drop the delays to zero.
-export const timing = { gapMs: 300, retryDelayMs: 1000 };
+export const timing = { gapMs: 1000, retryDelayMs: 1000 };
 
 export class DcError extends Error {
     constructor(code, message) {
@@ -267,6 +272,7 @@ function proxiedRequest(url, proxy, { method = 'GET', body, headers = {} }) {
                 response.on('end', () => resolve({
                     status: response.statusCode,
                     location: response.headers.location ?? null,
+                    headers: response.headers,
                     body: Buffer.concat(chunks).toString('utf8'),
                 }));
                 response.on('error', reject);
@@ -284,7 +290,18 @@ async function send(url, init) {
     const proxy = globalThis.fetch === nativeFetch ? proxyFor(target) : null;
     if (proxy) return proxiedRequest(target, proxy, init);
     const response = await fetch(url, { redirect: 'manual', ...init });
-    return { status: response.status, location: response.headers.get('location'), body: await response.text() };
+    const headers = Object.fromEntries(response.headers.entries());
+    return { status: response.status, location: response.headers.get('location'), headers, body: await response.text() };
+}
+
+export function isChallengeResponse(response) {
+    const headers = response?.headers ?? {};
+    if (String(headers['cf-mitigated'] ?? '').toLowerCase() === 'challenge') return true;
+    const body = String(response?.body ?? '');
+    return /challenges\.cloudflare\.com/i.test(body)
+        || /<title>\s*Just a moment\.\.\.\s*<\/title>/i.test(body)
+        || /id=["']challenge-form["']/i.test(body)
+        || /cf-browser-verification/i.test(body);
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -297,7 +314,7 @@ export async function request(url, init = {}) {
         lastRequestAt = Date.now();
         let response;
         try {
-            response = await send(url, { ...init, headers: { 'User-Agent': USER_AGENT, ...init.headers } });
+            response = await send(url, { ...init, headers: { ...DEFAULT_HEADERS, ...init.headers } });
         } catch (error) {
             if (attempt === 0) { await sleep(timing.retryDelayMs); continue; }
             throw new DcError('NETWORK', `Request failed for ${url}: ${error?.message ?? error}`);
@@ -316,10 +333,10 @@ export async function request(url, init = {}) {
 
 // GET that follows HTTP redirects and DCInside's JS `location.replace` redirects.
 // DCInside drops the query string on JS redirects, so keep ours and take only its path.
-export async function getPage(url) {
+export async function getPage(url, init = {}) {
     let target = new URL(url);
     for (let hop = 0; hop < 4; hop += 1) {
-        const response = await request(target.href);
+        const response = await request(target.href, init);
         let next = null;
         if (response.status >= 300 && response.status < 400 && response.location) {
             next = new URL(response.location, target);
@@ -333,7 +350,7 @@ export async function getPage(url) {
             const jsTarget = jsRedirectTarget(response.body);
             if (jsTarget) next = isLoginUrl(jsTarget) ? jsTarget : new URL(`${jsTarget.pathname}${target.search}`, DCINSIDE_ORIGIN);
         }
-        if (!next) return { url: target, status: response.status, body: response.body, redirected: hop > 0 };
+        if (!next) return { url: target, status: response.status, headers: response.headers ?? {}, body: response.body, redirected: hop > 0 };
         if (isLoginUrl(next)) throw new DcError('AUTH', `DCInside requires login for ${url}`);
         target = next;
     }
@@ -343,10 +360,10 @@ export async function getPage(url) {
 // Minor galleries JS-redirect from the general path, but mini galleries answer 404 there.
 // Only an un-redirected general-path 404 may be a mini gallery; if /mini/ also 404s,
 // report the original response so errors name the path that was asked for.
-async function getGalleryPage(buildUrl, galleryType) {
-    const response = await getPage(buildUrl(galleryType));
+async function getGalleryPage(buildUrl, galleryType, init) {
+    const response = await getPage(buildUrl(galleryType), init);
     if (response.status !== 404 || galleryType !== 'G' || response.redirected) return response;
-    const mini = await getPage(buildUrl('MI'));
+    const mini = await getPage(buildUrl('MI'), init);
     return mini.status === 404 ? response : mini;
 }
 
@@ -375,6 +392,9 @@ export async function listGallery(galleryId, options = {}) {
     const page = requireBoundedInteger(options.page, 1, 1, 1000, 'page');
     const limit = requireBoundedInteger(options.limit, 20, 1, 50, 'limit');
     const response = await getGalleryPage((type) => listUrl(id, type, page, options), options.galleryType ?? 'G');
+    if (isChallengeResponse(response)) {
+        throw new DcError('BLOCKED', `Cloudflare anti-bot challenge (HTTP ${response.status}) on gallery "${id}"`);
+    }
     if (response.status === 404) throw new DcError('NOT_FOUND', `Gallery "${id}" does not exist`);
     if (response.status !== 200) throw new DcError('BLOCKED', `Gallery list returned HTTP ${response.status}`);
     const rows = parseListHtml(response.body, { includeNotices: Boolean(options.includeNotices) });
@@ -388,9 +408,19 @@ export async function readPost(postUrl, options = {}) {
     const contentLimit = requireBoundedInteger(options.contentLimit, 6000, 100, 10000, 'content-limit');
     const truncate = (value) => (value.length <= contentLimit ? value : `${value.slice(0, contentLimit - 1)}…`);
 
-    const response = await getGalleryPage((type) => viewUrl(galleryId, type, postId), galleryType);
+    const referer = listUrl(galleryId, galleryType, 1);
+    const response = await getGalleryPage(
+        (type) => viewUrl(galleryId, type, postId),
+        galleryType,
+        { headers: { Referer: referer } },
+    );
     const url = viewUrl(galleryId, galleryTypeFromPath(response.url.pathname), postId);
-    const view = response.status === 200 ? parseViewHtml(response.body) : null;
+    if (isChallengeResponse(response)) {
+        throw new DcError('BLOCKED', `Cloudflare anti-bot challenge (HTTP ${response.status}): ${url}`);
+    }
+    if (response.status === 404) throw new DcError('NOT_FOUND', `Post is unavailable or removed: ${url}`);
+    if (response.status !== 200) throw new DcError('BLOCKED', `Post view returned HTTP ${response.status}: ${url}`);
+    const view = parseViewHtml(response.body);
     if (!view) throw new DcError('NOT_FOUND', `Post is unavailable or removed: ${url}`);
 
     const rows = [{
@@ -429,4 +459,35 @@ export async function readPost(postUrl, options = {}) {
         if (fresh === 0) break;
     }
     return rows;
+}
+
+// Read multiple posts sequentially in one process so timing.gapMs is respected,
+// and abort remaining URLs immediately on BLOCKED or AUTH.
+export async function readPosts(postUrls, options = {}) {
+    if (!Array.isArray(postUrls) || postUrls.length === 0) {
+        throw new DcError('ARG', 'readPosts requires at least one postUrl');
+    }
+    for (const url of postUrls) parsePostUrl(url);
+    requireBoundedInteger(options.commentLimit, 20, 0, 50, 'comment-limit');
+    requireBoundedInteger(options.contentLimit, 6000, 100, 10000, 'content-limit');
+
+    const results = [];
+    for (const url of postUrls) {
+        try {
+            const rows = await readPost(url, options);
+            results.push({ url, ok: true, rows });
+        } catch (error) {
+            if (error instanceof DcError && (error.code === 'BLOCKED' || error.code === 'AUTH')) {
+                if (results.length === 0) throw error;
+                return {
+                    blocked: true,
+                    error: { code: error.code, message: error.message },
+                    results,
+                };
+            }
+            const code = error instanceof DcError ? error.code : 'NETWORK';
+            results.push({ url, ok: false, error: { code, message: error?.message ?? String(error) } });
+        }
+    }
+    return { blocked: false, results };
 }

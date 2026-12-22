@@ -14,6 +14,8 @@ for (const [label, args] of [
     ['limit out of range', ['list', 'shaving', '--limit', '99']],
     ['conflicting type hints', ['list', 'shaving', '--mgallery', '--mini']],
     ['bad post url', ['read', 'https://example.com/']],
+    ['bad second post url', ['read', 'https://gall.dcinside.com/board/view/?id=shaving&no=1', 'https://example.com/']],
+    ['missing post url', ['read']],
 ]) {
     test(`argument error exits 2: ${label}`, () => {
         const result = run(...args);
