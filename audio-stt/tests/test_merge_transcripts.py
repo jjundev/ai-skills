@@ -81,6 +81,85 @@ class TestMergeTranscripts(unittest.TestCase):
         # Unrelated file should NOT be deleted
         self.assertTrue(os.path.exists(unrelated), "Unrelated file should be preserved")
 
+    def _touch(self, *names):
+        for name in names:
+            with open(os.path.join(self.test_dir, name), "w", encoding="utf-8") as f:
+                f.write("dummy\n")
+
+    def test_cleanup_preserves_files_the_skill_did_not_create(self):
+        """
+        Regression: cleanup used to delete any media/markdown file starting
+        with the prefix and containing "part".
+        """
+        intermediates = ["interview_part01.md"]
+        user_files = [
+            "interview_part01.mp4",
+            "interview_part2.mp3",
+            "interview_party_photo.mp4",
+            "interview_party_notes.md",
+            "interview_temp.mp4",
+            "other.mp3",
+        ]
+        self._touch(*intermediates, *user_files)
+
+        result = merge_transcripts(
+            self.test_dir,
+            prefix="interview",
+            output_file=os.path.join(self.test_dir, "interview.md"),
+        )
+
+        self.assertTrue(result)
+        self.assertEqual(sorted(os.listdir(self.test_dir)), sorted(user_files + ["interview.md"]))
+
+    def test_cleanup_only_covers_merged_parts(self):
+        """
+        Another recording sharing the prefix, and a part that has no
+        transcript yet, must survive cleanup.
+        """
+        kept = [
+            "interview_b_part01.md",
+            "interview_b_part01.mp3",
+            "interview_part02.mp3",
+            "interview_part02_temp.mp4",
+        ]
+        self._touch("interview_part01.md", "interview_part01.mp3", *kept)
+
+        merge_transcripts(self.test_dir, prefix="interview")
+
+        self.assertEqual(sorted(os.listdir(self.test_dir)), sorted(kept + ["interview.md"]))
+
+    def test_cleanup_with_empty_prefix(self):
+        """
+        Without a prefix, only intermediates of the merged parts are removed.
+        """
+        kept = ["birthday_party.mp4", "my_temp.mp4", "part_list.md", "b_part01.mp3"]
+        self._touch("a_part01.md", "a_part01.mp3", "a_part01_temp.mp4", *kept)
+
+        merge_transcripts(self.test_dir)
+
+        self.assertEqual(sorted(os.listdir(self.test_dir)), sorted(kept + ["transcript.md"]))
+
+    def test_cleanup_removes_all_genuine_intermediates(self):
+        """
+        Every chunk file of a merged part is removed, including _temp wrappers
+        and the sub-chunks from the safety filter recovery steps.
+        """
+        self._touch(
+            "rec_part01.md",
+            "rec_part01.mp3",
+            "rec_part01_temp.mp4",
+            "rec_part01_sub01.mp3",
+            "rec_part01_sub01_temp.mp4",
+            "rec_part01_sub01.md",
+            "rec_part100.md",
+            "rec_part100.mp3",
+            "rec_part100_temp.mp4",
+        )
+
+        merge_transcripts(self.test_dir, prefix="rec")
+
+        self.assertEqual(os.listdir(self.test_dir), ["rec.md"])
+
     def test_merge_transcripts_keep_parts(self):
         """
         Verify that keep_parts=True keeps all intermediate part files intact.

@@ -107,22 +107,23 @@ def merge_transcripts(
             )
 
     if not keep_parts:
-        media_pattern = re.compile(
-            rf"^{re.escape(prefix)}.*(part.*|.*_temp)\.(mp3|mp4)$" if prefix else r"^.*(part.*|.*_temp)\.(mp3|mp4)$",
-            re.IGNORECASE,
-        )
-        md_pattern = re.compile(
-            rf"^{re.escape(prefix)}.*part.*\.md$" if prefix else r"^.*part.*\.md$",
-            re.IGNORECASE,
-        )
+        # Only remove names the skill itself creates for the parts just merged:
+        #   <NAME>_partNN.md, <NAME>_partNN.mp3, <NAME>_partNN_temp.mp4
+        # and the same three for safety-filter sub-chunks (<NAME>_partNN_subNN).
+        # Anything else in the directory may be a user file and is left alone.
+        stem_pattern = re.compile(rf"{re.escape(prefix) if prefix else '.*'}_part\d{{2,}}")
+        merged_stems = [os.path.splitext(p_file)[0] for _, p_file in part_files]
+        created_patterns = [
+            re.compile(rf"{re.escape(stem)}(_sub\d{{2,}})?(\.md|\.mp3|_temp\.mp4)")
+            for stem in merged_stems
+            if stem_pattern.fullmatch(stem)
+        ]
 
-        files_to_remove = set()
-        for _, p_file in part_files:
-            files_to_remove.add(p_file)
-
-        for fname in os.listdir(target_dir):
-            if md_pattern.match(fname) or media_pattern.match(fname):
-                files_to_remove.add(fname)
+        files_to_remove = [
+            fname
+            for fname in os.listdir(target_dir)
+            if any(created.fullmatch(fname) for created in created_patterns)
+        ]
 
         output_abs = os.path.abspath(output_path)
         for fname in files_to_remove:

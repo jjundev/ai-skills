@@ -157,7 +157,7 @@ Transcribe speech from audio/video files verbatim using native multimodal percep
      ```
 
 5. **Cleanup Verification**:
-   - By default, `merge_transcripts.py` automatically deletes intermediate part files (`_part*.md`, `_part*.mp3`, `*_temp.mp4`) once the merged file is verified non-empty.
+   - By default, `merge_transcripts.py` automatically deletes intermediate part files of the merged parts (`<NAME>_partNN.md`, `<NAME>_partNN.mp3`, `<NAME>_partNN_temp.mp4`, and their `_subNN` sub-chunks) once the merged file is verified non-empty. Any other file is left untouched.
    - Run a quick check to ensure only the final `<NAME>.md` (and original source) remains, unless `--keep-parts` was specified.
 
 ---
