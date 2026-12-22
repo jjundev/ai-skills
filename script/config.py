@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 import os
 
@@ -11,7 +11,6 @@ class UpstreamConfig:
     version_type: str  # "release" or "commit"
     release_api_url: str | None = None
     commits_api_url: str = ""
-    extra_targets: list[str] = field(default_factory=list)
     grep_pattern: str = ""
 
 

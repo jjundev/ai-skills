@@ -1,6 +1,5 @@
 from pathlib import Path
 import argparse
-import json
 import os
 import shutil
 import sys
@@ -13,94 +12,6 @@ if str(_REPO_ROOT) not in sys.path:
 
 from script.config import UPSTREAMS, UpstreamConfig
 from script.common import run_git, get_repo_root, Color
-
-
-def sync_hyperframes_extras(clone_dir: Path, repo_root: Path) -> list[str]:
-    staged_extra = []
-    hf_plugin = repo_root / "plugins" / "hyperframes"
-    ai_skills_plugin = repo_root / "plugins" / "ai-skills" / "skills"
-    hf_plugin.mkdir(parents=True, exist_ok=True)
-    ai_skills_plugin.mkdir(parents=True, exist_ok=True)
-
-    # Assets
-    upstream_assets = clone_dir / "assets"
-    if upstream_assets.is_dir():
-        dest_assets = hf_plugin / "assets"
-        shutil.rmtree(dest_assets, ignore_errors=True)
-        shutil.copytree(upstream_assets, dest_assets)
-        staged_extra.append(str(dest_assets.relative_to(repo_root)))
-
-    # Plugin descriptors (.claude-plugin, .codex-plugin)
-    for p_name in [".claude-plugin", ".codex-plugin"]:
-        upstream_p = clone_dir / p_name
-        if upstream_p.is_dir():
-            dest_p = hf_plugin / p_name
-            shutil.rmtree(dest_p, ignore_errors=True)
-            shutil.copytree(upstream_p, dest_p)
-            staged_extra.append(str(dest_p.relative_to(repo_root)))
-
-    # Extract version
-    version = "0.8.71"
-    plugin_json_path = clone_dir / ".claude-plugin" / "plugin.json"
-    if plugin_json_path.is_file():
-        try:
-            v_data = json.loads(plugin_json_path.read_text(encoding="utf-8"))
-            version = v_data.get("version", version)
-        except Exception:
-            pass
-
-    # Generate plugin.json
-    plugin_manifest = {
-        "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-        "name": "hyperframes",
-        "version": version,
-        "description": "HyperFrames by HeyGen. Write HTML, render video.",
-        "author": {
-            "name": "HeyGen",
-            "email": "hyperframes@heygen.com",
-            "url": "https://hyperframes.heygen.com",
-        },
-        "repository": "https://github.com/heygen-com/hyperframes",
-        "license": "Apache-2.0",
-        "keywords": ["hyperframes", "video", "html", "animation", "gsap", "rendering"],
-        "skills": "./skills/",
-        "extensions": {
-            "com.openai": {
-                "interface": {
-                    "displayName": "HyperFrames by HeyGen",
-                    "shortDescription": "Write HTML, render video",
-                    "longDescription": "Build videos from HTML with HyperFrames.",
-                    "developerName": "HeyGen",
-                    "category": "Creativity",
-                    "capabilities": ["Read", "Write"],
-                    "websiteURL": "https://hyperframes.heygen.com",
-                }
-            }
-        },
-    }
-    (hf_plugin / "plugin.json").write_text(json.dumps(plugin_manifest, indent=2) + "\n", encoding="utf-8")
-    staged_extra.append("plugins/hyperframes/plugin.json")
-
-    # Marketplace registration
-    marketplace_path = repo_root / ".agents" / "plugins" / "marketplace.json"
-    if marketplace_path.is_file():
-        try:
-            m_data = json.loads(marketplace_path.read_text(encoding="utf-8"))
-            plugins = m_data.setdefault("plugins", [])
-            names = [p.get("name") for p in plugins if isinstance(p, dict)]
-            if "hyperframes" not in names:
-                plugins.append({
-                    "name": "hyperframes",
-                    "source": {"source": "local", "path": "./plugins/hyperframes"},
-                    "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
-                    "category": "Creativity",
-                })
-                marketplace_path.write_text(json.dumps(m_data, indent=2) + "\n", encoding="utf-8")
-                staged_extra.append(".agents/plugins/marketplace.json")
-        except Exception:
-            pass
-
-    return staged_extra
 
 
 def sync_upstream(config: UpstreamConfig, repo_root: Path, no_commit: bool = False) -> tuple[int, list[str], int]:
@@ -130,33 +41,17 @@ def sync_upstream(config: UpstreamConfig, repo_root: Path, no_commit: bool = Fal
                 warn_count += 1
                 continue
 
-            # 1. Sync to repo root
             local_target = repo_root / skill_name
             shutil.rmtree(local_target, ignore_errors=True)
             shutil.copytree(upstream_skill, local_target)
             synced_skills.append(skill_name)
             staging_paths.append(skill_name)
 
-            # 2. Extra targets (e.g. for hyperframes)
-            if config.name == "hyperframes":
-                hf_skill = repo_root / "plugins" / "hyperframes" / "skills" / skill_name
-                ai_skill = repo_root / "plugins" / "ai-skills" / "skills" / skill_name
-                shutil.rmtree(hf_skill, ignore_errors=True)
-                shutil.rmtree(ai_skill, ignore_errors=True)
-                shutil.copytree(upstream_skill, hf_skill)
-                shutil.copytree(upstream_skill, ai_skill)
-                staging_paths.append(f"plugins/hyperframes/skills/{skill_name}")
-                staging_paths.append(f"plugins/ai-skills/skills/{skill_name}")
-
             print(f"  • Synced {skill_name}")
 
         if not synced_skills:
             print(Color.red(f"Nothing synced for {config.name}"), file=sys.stderr)
             return 1, [], warn_count
-
-        if config.name == "hyperframes":
-            extra_files = sync_hyperframes_extras(clone_path, repo_root)
-            staging_paths.extend(extra_files)
 
         if no_commit:
             print(Color.yellow("no_commit=True: files updated, skipping git commit."))

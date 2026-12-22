@@ -1,5 +1,4 @@
 import io
-import json
 import os
 import shutil
 import tempfile
@@ -9,7 +8,7 @@ from unittest.mock import patch
 
 from script.config import UpstreamConfig
 from script.common import run_git, Color
-from script.sync import sync_upstream, sync_all, sync_hyperframes_extras, main
+from script.sync import sync_upstream, sync_all, main
 
 
 def make_mock_git_repo(path: Path) -> None:
@@ -175,69 +174,6 @@ class TestSync(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(synced, [])
         self.assertEqual(warns, 1)
-
-    def test_sync_hyperframes_extras(self):
-        # Setup hyperframes upstream structure
-        hf_upstream = self.base / "hf_upstream"
-        make_mock_git_repo(hf_upstream)
-        (hf_upstream / "skills" / "hyperframes").mkdir(parents=True)
-        (hf_upstream / "skills" / "hyperframes" / "SKILL.md").write_text("hf router\n")
-        (hf_upstream / "assets").mkdir(parents=True)
-        (hf_upstream / "assets" / "icon.png").write_text("icon data\n")
-        (hf_upstream / ".claude-plugin").mkdir(parents=True)
-        (hf_upstream / ".claude-plugin" / "plugin.json").write_text(json.dumps({"version": "1.2.3"}))
-        (hf_upstream / ".codex-plugin").mkdir(parents=True)
-        (hf_upstream / ".codex-plugin" / "descriptor.json").write_text("{}")
-        run_git(["add", "-A"], cwd=hf_upstream)
-        run_git(["commit", "-q", "-m", "init hf upstream"], cwd=hf_upstream)
-        run_git(["tag", "v1.2.3"], cwd=hf_upstream)
-
-        # Setup local marketplace.json
-        marketplace_dir = self.local / ".agents" / "plugins"
-        marketplace_dir.mkdir(parents=True)
-        (marketplace_dir / "marketplace.json").write_text(json.dumps({
-            "name": "ai-skills",
-            "plugins": [{"name": "existing-plugin"}]
-        }))
-        run_git(["add", "-A"], cwd=self.local)
-        run_git(["commit", "-q", "-m", "add marketplace"], cwd=self.local)
-
-        cfg = UpstreamConfig(
-            name="hyperframes",
-            repo_url=str(hf_upstream),
-            skills=["hyperframes"],
-            version_type="commit",
-            extra_targets=["plugins/hyperframes", "plugins/ai-skills/skills"],
-        )
-
-        code, synced, warns = sync_upstream(cfg, self.local, no_commit=False)
-        self.assertEqual(code, 0)
-        self.assertEqual(synced, ["hyperframes"])
-        self.assertEqual(warns, 0)
-
-        # Check root skill
-        self.assertTrue((self.local / "hyperframes" / "SKILL.md").is_file())
-        # Check portable plugin skill
-        self.assertTrue((self.local / "plugins" / "hyperframes" / "skills" / "hyperframes" / "SKILL.md").is_file())
-        # Check ai-skills bundle skill
-        self.assertTrue((self.local / "plugins" / "ai-skills" / "skills" / "hyperframes" / "SKILL.md").is_file())
-        # Check assets copied
-        self.assertTrue((self.local / "plugins" / "hyperframes" / "assets" / "icon.png").is_file())
-        # Check descriptors copied
-        self.assertTrue((self.local / "plugins" / "hyperframes" / ".claude-plugin" / "plugin.json").is_file())
-        self.assertTrue((self.local / "plugins" / "hyperframes" / ".codex-plugin" / "descriptor.json").is_file())
-        # Check generated plugin.json
-        plugin_json = json.loads((self.local / "plugins" / "hyperframes" / "plugin.json").read_text())
-        self.assertEqual(plugin_json["name"], "hyperframes")
-        self.assertEqual(plugin_json["version"], "1.2.3")
-        # Check marketplace registration
-        m_data = json.loads((marketplace_dir / "marketplace.json").read_text())
-        names = [p["name"] for p in m_data["plugins"]]
-        self.assertIn("hyperframes", names)
-
-        # Check commit
-        _, log_msg, _ = run_git(["log", "-n", "1", "--pretty=format:%s"], cwd=self.local)
-        self.assertTrue(log_msg.startswith("chore: sync hyperframes v1.2.3 ("))
 
     @patch("script.sync.sync_upstream")
     def test_sync_all_target_filter(self, mock_sync_up):
