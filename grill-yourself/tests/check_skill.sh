@@ -55,6 +55,18 @@ else
   say "references/docs.md missing"
 fi
 
+# Outside ideas are opt-in: flag in SKILL.md, rules in the reference
+l="$here/references/lateral.md"
+grep -qF -- '--lateral' "$f"                          || say "--lateral option missing"
+grep -qF 'references/lateral.md' "$f"                 || say "SKILL.md must link references/lateral.md"
+if [ -f "$l" ]; then
+  for k in "lateral/SKILL.md" "### Lateral" "default" "Needs you" "#<n>=<value>"; do
+    grep -qF -- "$k" "$l" || say "references/lateral.md missing: $k"
+  done
+else
+  say "references/lateral.md missing"
+fi
+
 # Removed features must be gone
 grep -rqi 'council' "$f" "$here/references"           && say "stale council reference still present"
 for bad in "--viz" "safety cap" "Unresolved areas" "Self-check" "grill-viz" "20 decisions"; do

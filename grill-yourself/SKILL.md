@@ -10,8 +10,9 @@ disable-model-invocation: true
 ---
 
 Each run also saves the design as Markdown: read [saving](references/docs.md) first and
-follow it. Only a current invocation argument `--no-docs` turns that off; quoted/example
-text and prior invocations do not.
+follow it. `--no-docs` turns that off. `--lateral` adds [outside ideas](references/lateral.md)
+on big decisions; read it then. Only current invocation arguments count, not quoted or
+example text or prior runs.
 
 ## Read-only
 Never edit project code. The only files you may write are the docs that saving allows;
@@ -35,7 +36,8 @@ so, in a later turn.
    reversal would change the most others, answer it with your recommendation and a
    one-line rationale, then its dependents. Prefer reading code over reasoning. Cosmetic leaf
    details get defaults in the spec, not table rows. Stop when an implementer could
-   build without asking anything else.
+   build without asking anything else. With `--lateral`, apply its gate to #0 and each
+   decision here before adopting an answer.
 5. **Tag each decision's source, then bucket it.** `code`: the cited `file:line` rules
    out the alternatives. `user`: they said so. `default`: your pick, even if code fits it.
    - **Confident** — `code`, `user`, or a `default` that is cheap to reverse.
