@@ -40,7 +40,7 @@ python3 script/manage.py check
 # Sync all allowlisted skills from upstream repos
 python3 script/manage.py sync
 
-# Sync specific upstream repo (e.g. ecc, hyperframes, taste-skill, superpowers, caveman)
+# Sync specific upstream repo (ecc, superpowers, caveman, lateral-thinking)
 python3 script/manage.py sync --target ecc
 ```
 
