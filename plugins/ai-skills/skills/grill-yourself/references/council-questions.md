@@ -85,7 +85,7 @@ alter its basis; reconsider only affected unlocked dependents. Preserve decision
 IDs and explicit locks. For `--council #<n>=<value>`, require the prior decision table
 as the parent does, and never put the locked answer back to a vote.
 
-Technical judgments and sound defaults can be Confident. Assumptions about the
+Technical judgments and cheap-to-reverse defaults can be Confident. Assumptions about the
 user's intent, priorities, preferences, deadlines or business rules remain Needs
 you, even if all reviewers agree. Recommend an assumption and continue; never invent
 the actual amount, date, approval or user preference.
@@ -99,7 +99,7 @@ could run, show missing statuses and the host's provisional answer, not fictiona
 positions. When no question needed advice, omit this summary entirely.
 
 Emit the full design before the parent's single batched Needs-you round. Apply its
-row-by-row `[confirmed]` and `[confirmed by default]` rules to an ordinary reply;
+row-by-row `[confirmed]`, `[confirmed by default]` and `[open]` rules to an ordinary reply;
 do not launch another council or ask a second round. A later explicit invocation
 with the option is evaluated anew.
 
