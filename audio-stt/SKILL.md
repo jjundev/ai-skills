@@ -157,7 +157,7 @@ Transcribe speech from audio/video files verbatim using native multimodal percep
      ```
 
 5. **Cleanup Verification**:
-   - By default, `merge_transcripts.py` automatically deletes intermediate part files (`_part*.md`, `_part*.mp3`, `*_temp.mp4`) once the merged file is verified non-empty.
+   - By default, `merge_transcripts.py` automatically deletes intermediate part files of the merged parts (`<NAME>_partNN.md`, `<NAME>_partNN.mp3`, `<NAME>_partNN_temp.mp4`, and their `_subNN` sub-chunks) once the merged file is verified non-empty. Any other file is left untouched.
    - Run a quick check to ensure only the final `<NAME>.md` (and original source) remains, unless `--keep-parts` was specified.
 
 ---
@@ -206,14 +206,24 @@ If Gemini's safety filter triggers on a specific chunk (e.g. `This request was b
    - Do NOT search for `which whisper`, download model weights, or install python STT libraries.
 2. **Sub-slice the chunk into smaller windows (2~3 minutes)**:
    ```bash
-   ffmpeg -y -i "<FAILING_CHUNK>.mp3" -ss 0 -t 150 -c copy "<FAILING_CHUNK>_sub01.mp3"
-   ffmpeg -y -i "<FAILING_CHUNK>.mp3" -ss 150 -t 150 -c copy "<FAILING_CHUNK>_sub02.mp3"
+   # <FAILING_CHUNK> = <OUTPUT_DIR>/<NAME>_partXX; covers the whole chunk (4 sub-chunks for 10 minutes)
+   ffmpeg -y -i "<FAILING_CHUNK>.mp3" -c copy \
+     -f segment -segment_times 150,300,450 -segment_start_number 1 -reset_timestamps 1 \
+     "<FAILING_CHUNK>_sub%02d.mp3"
    ```
 3. **Wrap in MP4 & Transcribe via `view_file`**:
-   - Wrap each sub-chunk into a 1-fps black MP4 wrapper (`color=c=black:s=320x240:r=1`).
+   - Wrap each sub-chunk into a 1-fps black MP4 wrapper (`color=c=black:s=320x240:r=1`) named `<FAILING_CHUNK>_subNN_temp.mp4`, and save its transcript as `<FAILING_CHUNK>_subNN.md`. Timestamps, if requested, start at `00:00` in each sub-chunk.
    - Call `view_file` directly or via subagent to transcribe. Shorter context spans eliminate multimodal false-positive filter triggers completely.
 4. **Merge sub-chunks into `<NAME>_partXX.md`**:
-   - Concatenate sub-chunk markdown files into the expected part file, clean up intermediate sub-chunk files, and proceed with master merge.
+   - Confirm every `_subNN.mp3` has its `_subNN.md`, then join them with the command below. It shifts each `MM:SS` line by the sub-chunk's position (150s each); plain concatenation would restart the times at `00:00`. The master merge then adds the 10-minute part offset.
+     ```bash
+     awk -v seg=150 '
+       FNR == 1 { n = FILENAME; sub(/^.*_sub/, "", n); off = (n + 0 - 1) * seg; if (NR > 1) print "" }
+       /^[ \t]*[0-9][0-9]?:[0-9][0-9][ \t\r]*$/ { split($1, t, ":"); s = off + t[1] * 60 + t[2]; printf "%02d:%02d\n", int(s / 60), s % 60; next }
+       { print }
+     ' "<FAILING_CHUNK>"_sub*.md > "<FAILING_CHUNK>.md"
+     ```
+   - Proceed with the master merge, which also cleans up the sub-chunk files.
 
 ---
 
