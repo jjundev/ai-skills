@@ -24,9 +24,6 @@
       --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
       --radius: 8px; --measure: 680px; --tap: 48px; --btn-min: 160px;
       --dur: 220ms; --dur-exit: 150ms; --ease-out: cubic-bezier(.2, .8, .2, 1);
-      /* 예전 조각이 참조할 수 있는 이름 */
-      --surface-2: var(--surface); --accent-soft: var(--surface); --warn-soft: var(--surface);
-      --prof-soft: var(--surface); --supp-soft: var(--surface); --eli5: var(--accent-ink); --eli5-soft: var(--surface);
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
@@ -72,8 +69,6 @@
     section > h2 { font-size: 22px; line-height: 1.4; margin: 0 0 var(--s4); }
     .topic { padding: var(--s6) 0; border-top: 1px solid var(--line); }
     .topic h3 { margin: 0 0 var(--s2); font-size: var(--fs-h3); font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; }
-    .tags { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s5); }
-    .tag { font-size: var(--fs-label); line-height: 1.5; padding: 2px var(--s2); border-radius: 6px; background: var(--surface); color: var(--ink-2); white-space: nowrap; }
 
     /* 레이어: 배경 없이 라벨과 구분선으로 나눈다 */
     .layer { margin-top: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--line); }
@@ -82,23 +77,115 @@
     .layer > :last-child { margin-bottom: 0; }
     .layer-title { display: block; font-size: var(--fs-layer); font-weight: 700; line-height: 1.4; letter-spacing: -0.01em; color: var(--ink); margin-bottom: var(--s3); }
     .layer.eli5 .layer-title { color: var(--accent-ink); }
-    .layer.eli5 .lead { font-size: var(--fs-lead); font-weight: 700; line-height: 1.5; letter-spacing: -0.01em; margin: 0 0 var(--s4); }
+    .layer.eli5 .lead { font-size: var(--fs-layer); font-weight: 600; line-height: 1.6; letter-spacing: -0.01em; margin: 0 0 var(--s4); }
     /* 정확히 말하면: 본문 크기 그대로, 굵은 첫머리만 진하게 */
     .layer.formal b { font-weight: 700; color: var(--ink); }
-    /* 교수님 말씀 · 주의: 보조 정보는 한 단계 작게 */
-    .layer.prof, .layer.warn, .layer.listen { font-size: var(--fs-sub); line-height: 1.7; }
-    .layer.prof blockquote { font-size: var(--fs-sub); }
+    /* 주의: 보조 정보는 한 단계 작게 */
+    .layer:is(.prof, .warn) { font-size: var(--fs-sub); line-height: 1.7; background: var(--surface); border-top: 0; border-radius: var(--radius); padding: var(--s4); }
+    .layer:is(.prof, .warn) .layer-title { font-size: var(--fs-body); }
     .layer.prof .layer-title { color: var(--prof); }
-    .layer.warn, .layer.listen { background: var(--surface); border-top: 0; border-radius: var(--radius); padding: var(--s4); }
-    .layer.warn .layer-title { color: var(--warn); font-size: var(--fs-body); }
-    .layer.listen .layer-title { color: var(--accent-ink); font-size: var(--fs-body); }
+    .layer.warn .layer-title { color: var(--warn); }
+    .layer:is(.prof, .warn) ul { margin: 0; padding-left: 1.2em; }
+    .layer h4 { margin: var(--s6) 0 var(--s3); font-size: var(--fs-layer); font-weight: 700; line-height: 1.4; letter-spacing: -0.01em; }
+    .layer > .layer-title + h4 { margin-top: var(--s4); }
+    .bridge { margin: 0 0 var(--s4); font-size: var(--fs-sub); color: var(--ink-2); }
+    .topic > :is(.interactive-note, .comic-note, .next-q) { margin: var(--s5) 0 0; line-height: 1.7; }
     .layer.supp .badge.supp { margin-bottom: var(--s2); }
     .badge { display: inline-block; font-size: var(--fs-label); font-weight: 600; line-height: 1.5; padding: 2px var(--s2); border-radius: 6px; background: var(--surface); color: var(--ink-2); }
     .badge.supp { color: var(--supp); }
-    .badge.exam { color: var(--warn); margin-right: var(--s1); }
-    blockquote { margin: var(--s3) 0; padding: 0 0 0 var(--s3); border-left: 2px solid var(--line); color: var(--ink-2); }
-    ol.steps { padding-left: 1.4em; }
-    ol.steps li { margin: var(--s2) 0; }
+
+    /* ---------- 부품: references/components/<이름>.md 하나와 짝을 이룬다 ---------- */
+    /* 질문과 답 */
+    .ui-answer { margin: var(--s4) 0 var(--s5); }
+    .ui-answer p { margin: 0; }
+    .ui-answer .q { font-size: var(--fs-body); font-weight: 600; line-height: 1.6; color: var(--ink-2); }
+    .ui-answer .a { font-size: var(--fs-lead); font-weight: 700; line-height: 1.5; letter-spacing: -0.01em; }
+    .ui-answer .q + .a { margin-top: var(--s3); }
+    .topic > .ui-answer + .layer { margin-top: 0; padding-top: var(--s5); border-top: 1px solid var(--line); }
+    /* 한 줄 정의 */
+    .ui-define { margin: var(--s4) 0; padding: var(--s3) var(--s4); border-radius: var(--radius); background: var(--surface); }
+    .ui-define > strong:first-child { color: var(--accent-ink); }
+    /* 비교표 · 함정 표 · 추적표 */
+    table.ui-compare, table.ui-traps, table.ui-trace-table { font-size: var(--fs-sub); }
+    .ui-compare :is(th, td) { min-width: 7.5em; }
+    .ui-compare tbody th { color: var(--ink); font-weight: 700; }
+    .ui-traps :is(th, td) { min-width: 6em; }
+    .ui-traps td:nth-child(2) { color: var(--ink-2); }
+    .ui-traps td:nth-child(3) { font-weight: 600; }
+    .ui-trace-table { font-variant-numeric: tabular-nums; }
+    .ui-trace-table :is(th, td) { min-width: 3.5em; }
+    .ui-trace-table :is(th, td):last-child { min-width: 10em; color: var(--ink-2); }
+    .ui-trace-table .is-changed { font-weight: 700; color: var(--accent-ink); }
+    /* 사슬 · 단계 목록 */
+    .ui-chain { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) 0; margin: var(--s3) 0 var(--s4); padding: 0; font-size: var(--fs-sub); }
+    .ui-chain > li { position: relative; margin: 0; padding: var(--s2) var(--s3); border-radius: var(--radius); background: var(--surface); }
+    .ui-chain > li + li { margin-left: var(--s5); }
+    .ui-chain > li + li::before { content: "→"; content: "→" / ""; position: absolute; top: 50%; left: calc(-1 * var(--s5)); width: var(--s5); transform: translateY(-50%); text-align: center; color: var(--ink-2); }
+    .ui-steps { padding-left: 1.4em; }
+    .ui-steps li { margin: var(--s2) 0; }
+    /* 필요성 흐름: 문제 → 한계 → 아이디어 → 대가 */
+    .ui-flow { list-style: none; margin: var(--s4) 0; padding: 0; border-top: 1px solid var(--line); }
+    .ui-flow > li { position: relative; padding: var(--s3) 0 var(--s3) 6em; border-bottom: 1px solid var(--line); }
+    .ui-flow > li > strong:first-child { position: absolute; left: 0; color: var(--accent-ink); }
+    /* 단계 재생기: scripts/trace_figs.py 가 만든다 */
+    .ui-trace-player { margin: var(--s4) 0; }
+    .ui-trace-player > .ui-widget { margin: 0; }
+    /* 식 줄과 이유: 식이 본문, 이유는 옆 한 줄 */
+    .ui-reason-rows { container-type: inline-size; list-style: none; margin: var(--s4) 0; padding: 0; border-top: 1px solid var(--line); }
+    .ui-reason-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 13.5em); gap: var(--s2) var(--s5); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+    .ui-reason-rows > li.is-wide { grid-template-columns: minmax(0, 1fr); align-items: start; }
+    .ui-reason-rows .eq { min-width: 0; }
+    .ui-reason-rows .katex-display { margin: 0; padding: 2px 0; text-align: left; }
+    .ui-reason-rows .katex-display > .katex { text-align: left; }
+    .ui-reason-rows .why { margin: 0; font-size: var(--fs-small); line-height: 1.6; color: var(--ink-2); }
+    @container (max-width: 620px) {
+      .ui-reason-rows > li { grid-template-columns: minmax(0, 1fr); align-items: start; }
+    }
+    /* 위치를 짚으며 읽는 그림: 해설 구간 안에서만 고정 */
+    .ui-pinned-figure { margin: var(--s4) 0; text-align: center; }
+    .ui-pinned-figure svg { display: block; width: 100%; height: auto; max-width: 420px; margin: 0 auto; color: var(--ink); }
+    .ui-pinned-figure figcaption { font-size: var(--fs-small); line-height: 1.4; color: var(--ink-2); margin-top: var(--s1); }
+    @media screen and (min-height: 500px) {
+      .js .layer > .ui-pinned-figure { position: sticky; top: 0; z-index: 3; margin: 0 0 var(--s4); padding: var(--s2) 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+      .js .layer > .ui-pinned-figure svg { max-height: min(30dvh, 210px); }
+    }
+    @media screen and (min-width: 900px) and (min-height: 600px) {
+      .js .layer > .ui-pinned-figure svg { max-width: 560px; max-height: min(27dvh, 300px); }
+    }
+    svg .fig-loc { fill: var(--prof); font-weight: 700; }
+    .loc { font-weight: 700; color: var(--prof); }
+    /* 같은 틀의 그림 두 개 */
+    .ui-contrast-figure { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s4); margin: var(--s4) 0; }
+    .ui-contrast-figure .side { min-width: 0; }
+    .ui-contrast-figure .side-label { margin: 0 0 var(--s2); font-size: var(--fs-small); font-weight: 700; }
+    .ui-contrast-figure svg { display: block; width: 100%; height: auto; color: var(--ink); }
+    .ui-contrast-figure figcaption { grid-column: 1 / -1; font-size: var(--fs-small); color: var(--ink-2); }
+    /* 코드 */
+    .ui-code { margin: var(--s3) 0; padding: var(--s3) var(--s4); overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      font: var(--fs-small)/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space: pre; word-break: normal; overflow-wrap: normal; tab-size: 4; }
+    .ui-code code { font: inherit; }
+    :not(pre) > code { font: .92em ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+    /* 숫자 계산: 건너뛰어도 흐름이 이어진다 */
+    .ui-calc-box { margin: var(--s4) 0; padding: var(--s3) var(--s4); border-radius: var(--radius); background: var(--surface); font-size: var(--fs-sub); line-height: 1.7; }
+    .ui-calc-box > :last-child { margin-bottom: 0; }
+    .ui-calc-box > .calc-label { margin: 0 0 var(--s1); font-size: var(--fs-label); font-weight: 700; color: var(--ink-2); }
+    .ui-calc-box .katex-display { margin: var(--s2) 0; }
+    /* 접기 · 확인 질문 */
+    .ui-fold, .ui-quiz { margin: var(--s4) 0; padding: var(--s2) var(--s4); border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--fs-sub); line-height: 1.7; }
+    .ui-quiz { padding: var(--s3) var(--s4); }
+    .ui-quiz > .q { margin: 0 0 var(--s1); font-weight: 700; }
+    :is(.ui-fold, .ui-quiz > details) > summary { padding: var(--s2) 0; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
+    :is(.ui-fold, .ui-quiz > details) > :not(summary):last-child { margin-bottom: var(--s2); }
+    /* 넓은 식이나 표. 스크롤 상자는 relative 여야 KaTeX 의 숨은 MathML 이 화면을 밀지 않는다 */
+    .ui-card { position: relative; margin: var(--s4) 0; padding: var(--s4); max-width: 100%; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+    .ui-card > p { margin: 0; width: max-content; min-width: 100%; }
+    .ui-card table { width: max-content; min-width: 100%; }
+    .ui-card .katex-display { margin: 0; overflow: visible; text-align: left; }
+    .ui-card .katex-display > .katex { text-align: left; }
+    /* 인용 */
+    .ui-quote { margin: var(--s4) 0; padding: 0 0 0 var(--s3); border-left: 2px solid var(--line); color: var(--ink-2); }
+    .ui-quote p { margin: 0; }
+    .layer.prof .ui-quote { margin: var(--s3) 0; color: var(--ink); }
 
     /* 그림 · 수식 · 표 */
     .figure { margin: var(--s4) 0; text-align: center; }
@@ -106,20 +193,21 @@
     .figure img { max-width: 100%; height: auto; }
     .figure figcaption { font-size: var(--fs-small); color: var(--ink-2); margin-top: var(--s1); }
     .katex-display { overflow-x: auto; overflow-y: hidden; padding: var(--s1) 0; }
-    .table-wrap { overflow-x: auto; }
+    .katex .hangul_fallback, .katex .cjk_fallback, .katex .text:has(.hangul_fallback) { font-family: var(--font); }
+    .table-wrap { position: relative; overflow-x: auto; margin: var(--s4) 0; }
     table { border-collapse: collapse; width: 100%; font-size: var(--fs-small); }
     th, td { border-bottom: 1px solid var(--line); padding: var(--s2); text-align: left; vertical-align: top; }
     th { color: var(--ink-2); font-weight: 600; }
     td:first-child, th:first-child { min-width: 6em; }
 
     /* 위젯 */
-    .widget { background: var(--surface); border-radius: var(--radius); padding: var(--s4); margin: var(--s5) 0; }
-    .widget h4 { margin: 0 0 var(--s1); font-size: var(--fs-layer); line-height: 1.4; }
+    .ui-widget { background: var(--surface); border-radius: var(--radius); padding: var(--s4); margin: var(--s5) 0; }
+    .ui-widget h4 { margin: 0 0 var(--s1); font-size: var(--fs-layer); line-height: 1.4; }
     .widget-help { font-size: var(--fs-small); color: var(--ink-2); margin: 0 0 var(--s3); }
     .controls { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: var(--s2); font-size: var(--fs-small); }
     .controls label { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
     .controls input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
-    .widget svg { width: 100%; height: auto; background: var(--bg); border-radius: var(--radius); }
+    .ui-widget svg { width: 100%; height: auto; background: var(--bg); border-radius: var(--radius); }
     .readout { font-size: var(--fs-small); margin-top: var(--s2); }
     .legend { font-size: var(--fs-label); color: var(--ink-2); display: flex; flex-wrap: wrap; gap: var(--s3); }
     .sw { display: inline-block; width: 14px; height: 4px; vertical-align: middle; margin-right: var(--s1); border-radius: 2px; }
@@ -142,6 +230,8 @@
     .fig-dot { fill: var(--accent); }
     .fig-text { fill: currentColor; font-size: 13px; font-family: inherit; }
     .fig-muted { fill: var(--ink-2); font-size: var(--fs-fig); font-family: inherit; }
+    .fig-text-accent { fill: var(--accent-ink); font-size: 13px; font-family: inherit; font-weight: 600; }
+    .fig-text-danger { fill: var(--danger); font-size: 13px; font-family: inherit; font-weight: 600; }
 
     footer { width: 100%; max-width: var(--measure); margin: 0 auto; padding: 0 var(--s5) var(--s6); color: var(--ink-2); font-size: var(--fs-small); }
 
@@ -206,7 +296,7 @@
 
     /* ---------- 좌우 패널 (drawer) ---------- */
     :root { --panel-l: clamp(240px, 18vw, 320px); --panel-r-min: 320px; --panel-r-max: 720px; --scrollbar: 16px; --drawer-l: 304px; --drawer-r: 360px; --fs-panel: 16px; --scrim: rgba(0, 0, 0, .4); }
-    body { height: 100vh; height: 100dvh; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+    html { height: 100%; } body { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
     .topbar-inner { max-width: none; padding: var(--s2) var(--s3); gap: var(--s2); }
     .panel-toggle { display: inline-flex; align-items: center; gap: var(--s1); padding: 0 var(--s2); }
     .panel-toggle svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -224,7 +314,7 @@
     }
 
     .layout { display: grid; grid-template-columns: auto minmax(320px, 1fr) auto; min-height: 0; }
-    .content { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: var(--s4); }
+    .content { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: var(--s4); }
     .panel { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg); color: var(--ink); font-size: var(--fs-panel); line-height: 1.6; }
     .panel-left { grid-column: 1; border-right: 1px solid var(--line); }
     .content { grid-column: 2; }
@@ -252,31 +342,17 @@
     .toc-mark svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .toc-mark.is-done { color: var(--accent-ink); }
 
-    /* 복습문제: 원문 · 힌트 · 풀이 */
-    .aid details:last-of-type { border-bottom: 1px solid var(--line); }
-    .aid details.original > summary { font-size: var(--fs-panel); }
-    .solved-btn { display: flex; align-items: center; justify-content: center; gap: var(--s2); width: 100%; min-height: var(--tap); margin-top: var(--s5); padding: 0 var(--s4);
-      border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink); font: 700 var(--fs-panel)/1.2 var(--font); cursor: pointer; }
-    .solved-btn svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .solved-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-ink); }
-
     /* 정리노트: 페이지 요약 */
-    .sum-supp { margin-top: var(--s4); }
     .sum-lead { margin: 0; font-size: var(--fs-body); font-weight: 700; line-height: 1.6; }
-    .eq-list { list-style: none; margin: 0; padding: 0; }
-    .eq-list li { padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
-    .eq-list li:first-child { padding-top: 0; }
-    .eq-name { display: block; font-size: var(--fs-label); font-weight: 600; color: var(--ink-2); }
-    .eq-list .katex-display { margin: var(--s1) 0 0; text-align: left; }
-    .eq-list .katex-display > .katex { text-align: left; }
+    .sum-eq .katex-display { margin: var(--s1) 0; text-align: left; }
+    .sum-eq .katex-display > .katex { text-align: left; }
+    .sum-eq p { margin: var(--s1) 0; font-size: var(--fs-sub); }
     .terms { margin: 0; }
     .terms dt { font-size: var(--fs-panel); font-weight: 700; margin-top: var(--s4); }
     .terms dt:first-child { margin-top: 0; }
     .terms dd { margin: var(--s1) 0 0; font-size: var(--fs-sub); line-height: 1.6; color: var(--ink-2); }
-    .flow { margin: 0; padding-left: 1.4em; font-size: var(--fs-sub); }
-    .flow li { margin: var(--s2) 0; }
-
-    @media (hover: hover) { .solved-btn:hover { background: var(--surface); } }
+    .sum-traps { margin: 0; padding-left: 1.2em; font-size: var(--fs-sub); }
+    .sum-traps li { margin: var(--s2) 0; }
 
     /* 넓은 화면: 본문 옆에 붙는 패널 */
     @media (min-width: 1024px) {
@@ -427,13 +503,8 @@
         get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
         set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가: 이번 방문에만 유지 */ } }
       };
-      // 푼 기록은 탭(세션) 단위로만 유지: 뒤로가기·새로고침엔 남고, 창을 닫고 다시 열면 초기화
-      const tabStore = {
-        get(k, d) { try { const v = sessionStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-        set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가: 이번 방문에만 유지 */ } }
-      };
       const PREF = 'od-panels:' + kind;
-      // 팩마다 문제·토픽 id가 p1, s1-…로 겹치므로 진행 기록은 기간별로 나눈다
+      // 노트마다 토픽 id가 s1-…로 겹치므로 진행 기록은 기간별로 나눈다
       const RANGE = body.dataset.range || '';
       const ICON_TODO = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>';
       const ICON_DONE = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 10"/></svg>';
@@ -588,49 +659,6 @@
         if (link && layout.dataset.left === 'open') link.scrollIntoView({ block: 'nearest' });
       }
 
-      // ---------- 복습문제: 오른쪽 = 원문 · 힌트 · 풀이 ----------
-      function setupReview() {
-        const KEY = 'od-review-solved:' + RANGE;
-        const cards = Array.from(document.querySelectorAll('main article.card'));
-        const aids = panels.right.querySelector('.aids');
-        const empty = panels.right.querySelector('.panel-empty');
-        const btn = document.getElementById('solved-btn');
-        const groups = {};
-        const solved = new Set(tabStore.get(KEY, []).filter((id) => cards.some((c) => c.id === id)));
-        cards.forEach((card) => {
-          const g = document.createElement('div');
-          g.className = 'aid';
-          g.hidden = true;
-          card.querySelectorAll(':scope > details').forEach((d) => g.appendChild(d));
-          aids.appendChild(g);
-          groups[card.id] = g;
-        });
-        let curId = null;
-        function paintBtn() {
-          const on = solved.has(curId);
-          btn.setAttribute('aria-pressed', String(on));
-          btn.innerHTML = (on ? ICON_DONE : ICON_TODO) + '<span>' + (on ? '푼 문제 · 표시 해제' : '푼 문제로 표시') + '</span>';
-        }
-        btn.addEventListener('click', () => {
-          if (!curId) return;
-          if (solved.has(curId)) solved.delete(curId); else solved.add(curId);
-          tabStore.set(KEY, Array.from(solved));
-          paintBtn();
-          markToc(solved, cards.length, '푼 문제');
-        });
-        document.addEventListener('od:screen', (e) => {
-          const s = e.detail.screen;
-          curId = s.matches('article.card') ? s.id : null;
-          Object.keys(groups).forEach((id) => { groups[id].hidden = id !== curId; });
-          empty.hidden = Boolean(curId);
-          btn.hidden = !curId;
-          if (curId) paintBtn();
-          panels.right.querySelector('.panel-inner').scrollTop = 0;
-          markToc(solved, cards.length, '푼 문제');
-          revealCurrent();
-        });
-      }
-
       // ---------- 정리노트: 오른쪽 = 페이지(토픽)별 요약 ----------
       function setupNote() {
         const KEY = 'od-note-read:' + RANGE;
@@ -659,8 +687,7 @@
         });
       }
 
-      if (kind === 'review') setupReview();
-      if (kind === 'note') setupNote();
+      setupNote();
       sync();
     })();
   </script>
@@ -684,7 +711,7 @@
       const titleOf = (s) => ((s.querySelector('h3') || s.querySelector('h1') || {}).textContent || '').trim();
       let cur = -1;
 
-      // 목차: 섹션 링크 아래에 화면(토픽·카드) 목록을 붙인다
+      // 목차: 섹션 링크 아래에 화면(토픽) 목록을 붙인다
       const tocLinks = [];
       Array.from(toc.querySelectorAll(':scope > a')).forEach((a) => {
         const sec = document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1)));
@@ -767,7 +794,7 @@
       main.addEventListener('touchstart', (e) => {
         const t = e.touches[0];
         sx = t.clientX; sy = t.clientY;
-        skip = e.touches.length > 1 || Boolean(e.target.closest('.widget, .katex-display, .table-wrap, svg, input, details'));
+        skip = e.touches.length > 1 || Boolean(e.target.closest('.ui-widget, .katex-display, .table-wrap, .ui-card, .ui-code, svg, input, details'));
       }, { passive: true });
       main.addEventListener('touchend', (e) => {
         if (skip) return;
@@ -777,6 +804,40 @@
       }, { passive: true });
 
       fromUrl();
+    })();
+  </script>
+  <script id="reason-fit">
+    (() => {
+      // 식이 주석 칸 옆에 다 들어가지 않으면 그 줄만 주석을 식 아래로 내린다.
+      function fit(list) {
+        const rows = Array.from(list.children);
+        rows.forEach(li => li.classList.remove('is-wide'));
+        const wide = rows.map(li => {
+          const k = li.querySelector('.katex-display');
+          return Boolean(k) && k.scrollWidth > k.clientWidth + 1;
+        });
+        rows.forEach((li, i) => li.classList.toggle('is-wide', wide[i]));
+      }
+      function start() {
+        const lists = Array.from(document.querySelectorAll('ol.ui-reason-rows'));
+        if (!lists.length) return;
+        if (!('ResizeObserver' in window)) { lists.forEach(fit); return; }
+        const widths = new WeakMap();
+        const ro = new ResizeObserver(entries => entries.forEach(en => {
+          const w = Math.round(en.contentRect.width);
+          // 숨은 토픽(폭 0)은 기록을 지워, 다시 보일 때 같은 폭이어도 새로 잰다.
+          if (!w) { widths.delete(en.target); return; }
+          if (widths.get(en.target) !== w) { widths.set(en.target, w); fit(en.target); }
+        }));
+        lists.forEach(l => ro.observe(l));
+        // KaTeX 글꼴은 그 식이 처음 보일 때 늦게 불러와 폭이 바뀌므로, 글꼴 로드 뒤에도 다시 잰다.
+        const refitVisible = () => lists.forEach(l => { if (l.clientWidth) fit(l); });
+        if (document.fonts) {
+          if (document.fonts.ready) document.fonts.ready.then(refitVisible);
+          if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refitVisible);
+        }
+      }
+      if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
     })();
   </script>
 </body>
