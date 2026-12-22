@@ -7,14 +7,19 @@ no other docs, no commit.
 `ROOT` is the git repository root, or the working directory outside a repository.
 
 ## Design file: always
-Write it right after emitting the design in chat and before sending the Needs-you
-questions, so the record survives an unanswered round.
+Write it before sending the message with the tables, so the record survives an unanswered
+round and the message can name the path.
 
 - Path: `ROOT/docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, with today's date
   and a short kebab-case topic. If the project already keeps design docs elsewhere, use
   that place.
-- Content: the design exactly as emitted, decision table included. Leave out the
-  questions and other chat.
+- Content, in this order:
+  1. The message as sent, tables included, without the closing request for answers.
+  2. **Implementation spec**: components, files to touch, interfaces, data flow, error
+     handling, how to test. Written so writing-plans can consume it directly.
+  3. **Technical choices**: the ones left out of chat, as `# | Choice | Answer | Why`,
+     with `file:line` where code decided. Continue the chat numbering, so `#<n>=<value>`
+     works on them too.
 - If that path holds a different design, add `-2`, `-3`… to the name. Never overwrite it.
 - After the reply, edit the same file: add each row's marker (`[confirmed]`,
   `[confirmed by default]`, `[open]`) and replace the sections that changed.
@@ -28,7 +33,7 @@ what qualifies. It assumes a live interview; here, apply its tests yourself and 
 ask or offer. Most small changes earn neither file.
 
 Write them once the round is over: after the reply, or right after the design file when
-there are no Needs-you rows.
+there are no ❓ rows.
 
 - `CONTEXT.md`: only domain terms this design settled or sharpened. Definitions, no
   implementation details. Keep existing entries; if one conflicts with the design, say
@@ -42,4 +47,4 @@ If domain-modeling is not installed, save the design file only and say so.
 
 ## Report
 End the message that follows each write with the paths written or updated. If a write
-fails, give the reason and leave the design in chat.
+fails, give the reason and put a short implementation spec at the end of the chat message.

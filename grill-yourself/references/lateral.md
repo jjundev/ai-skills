@@ -4,7 +4,8 @@ Applies only to an invocation with `--lateral`. It widens the options for a deci
 before you answer it. You still decide; the ideas are candidates, not evidence.
 
 ## Gate
-Send a decision, #0 included, only if all three hold. Judge this yourself, without asking.
+Send a decision, the overall approach included, only if all three hold. Judge this
+yourself, without asking.
 - **Big.** Costly to reverse, or reversing it would change several other decisions.
 - **Unsettled.** No code, user instruction or `#<n>=<value>` lock fixes it, and at least two
   options are credible.
@@ -31,11 +32,12 @@ Tell it to:
 ## Use the result
 Check each candidate against the code and constraints, then adopt it, adopt part of it, or
 reject it, with a reason. Resolve dependents from the answer you end up with.
-- The source stays `default`. Agreement does not make a row Confident; bucket it as usual.
-- A candidate that changes what the user asked for is not adopted. Put it in Needs you.
+- It is still your pick. Agreement never removes a ❓; mark the row as usual.
+- A rejected but credible candidate belongs in the row's other choices.
+- A candidate that changes what the user asked for is not adopted. Show it as a ❓ row.
 
 ## Show it
-After the Needs you table, in chat and in the saved file:
+After the tables, in chat and in the saved file:
 
 ```
 ### Lateral

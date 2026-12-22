@@ -1,106 +1,91 @@
 ---
 name: grill-yourself
 description: >-
-  Turn a vague feature idea into a concrete, implementable design without a
-  back-and-forth interview. Pose every design question yourself and answer it with
-  your recommended choice; ask the user only once, at the end, about the guesses the
-  codebase cannot confirm. Never touches code; saves the design as Markdown unless
+  Show the user what you are about to build next to what they asked for, so both sides
+  mean the same thing before any code exists. Design the idea yourself, line up each
+  request with its result, expose every choice you made for them, and ask once about the
+  ones only they can settle. Never touches code; saves the full design as Markdown unless
   --no-docs. Invoke explicitly with /grill-yourself.
 disable-model-invocation: true
 ---
 
-Each run also saves the design as Markdown: read [saving](references/docs.md) first and
-follow it. `--no-docs` turns that off. `--lateral` adds [outside ideas](references/lateral.md)
-on big decisions; read it then. Only current invocation arguments count, not quoted or
-example text or prior runs.
+The user reads your reply to answer one question: is this what I meant? Everything in
+chat serves that. What only an implementer needs goes in the saved file.
 
 ## Read-only
-Never edit project code. The only files you may write are the docs that saving allows;
-with `--no-docs`, none. Explore with read-only tools (Bash for inspection only).
-A finished design is not a green light: implementation starts only when the user says
-so, in a later turn.
+Never edit project code; write only the docs that saving allows.
+Implementation starts only when the user says so, in a later turn. Stop before the design
+only if there is no idea to work from.
 
-## Procedure (no stops until the design is emitted)
-1. **Lock the intent.** Restate the idea in one paragraph: what gets built, for whom,
-   what "done" looks like. If it bundles independent subsystems, list them and
-   proceed with only the first. If the intent admits more than one reading, pick one
-   and make it the first row of the Needs-you bucket.
-2. **Explore, then classify.** Read the code the change touches. Classify out loud:
-   **bounded** (changes a flow that already exists in the repo) or **architectural**
-   (new subsystem, new interfaces, or nothing existing to change). When in doubt,
-   architectural.
-3. **Pick an approach** (architectural only). Lay out 2–3 materially different
-   approaches in a table, choose one with a one-line reason. It is decision #0
-   (value = the option letter). Bounded work skips this section.
-4. **Resolve decisions in dependency order.** Take the unresolved decision whose
-   reversal would change the most others, answer it with your recommendation and a
-   one-line rationale, then its dependents. Prefer reading code over reasoning. Cosmetic leaf
-   details get defaults in the spec, not table rows. Stop when an implementer could
-   build without asking anything else. With `--lateral`, apply its gate to #0 and each
-   decision here before adopting an answer.
-5. **Tag each decision's source, then bucket it.** `code`: the cited `file:line` rules
-   out the alternatives. `user`: they said so. `default`: your pick, even if code fits it.
-   - **Confident** — `code`, `user`, or a `default` that is cheap to reverse.
-   - **Needs you** — a `default` that is costly to reverse, or a guess only the user
-     can confirm: product direction, priorities, deadlines, business rules.
-6. **Emit the design** in chat in the format below, save it, then run the Needs-you round.
+## 1. Design
+Read the code the change touches and design it as you normally would. If the request
+bundles independent systems, design the first and list the others as not included. With
+`--lateral`, read [outside ideas](references/lateral.md) before settling big choices.
 
-## Output format
-Match the language of the conversation, headings and labels included.
+## 2. Sweep
+Reread the design, including what you left out and what seemed obvious, and find every
+choice the user did not state. It is an existing rule only if a `file:line` you can cite
+rules out the alternatives. Otherwise it is your pick, even if the code suits it.
+
+Mark your pick ❓ when it touches money, customer data, permissions, public exposure,
+messages to people, or how the business runs, even if the code is easy to change later.
+Mark it too when undoing it is costly, or when the request can be read two ways.
+
+Users stop reading long lists of questions and accept them all, so spend ❓ on choices an
+owner might really make differently. A pick that matches how the product already behaves in
+the same situation, or a rare corner of another row, stays in the table without ❓. Merge
+rows one answer would settle. Past about six ❓, keep those with the most at stake.
+"No limit" is a choice too: a missing deadline or cap on something that costs money or
+capacity is the owner's rule to set, so ask.
+
+## 3. Show
+Save the design first, as [saving](references/docs.md) says. With `--no-docs`, save nothing
+and end the message with a short implementation spec instead. Then send one message,
+headings and labels in the user's language:
 
 ```
-# <Title>
+<One sentence: what gets built and for whom.>
 
-## Intent
-<one paragraph: what, for whom, what done looks like>
-Classification: bounded | architectural — <one line why>
+## How I understood your request
+| # | You asked | Result |
+|---|---|---|
+| 1 | "<their words>" | <what will happen> |
 
-## Behavior when done
-- <user-facing: what they can do, what they see, how it fails>
-
-## Not in this round
-- <deliberately excluded item> — <one line why>
-
-## Approaches   (architectural only)
-| Option | Approach | Pro | Con | Chosen |
-|---|---|---|---|---|
-| A | ... | ... | ... | ✔ / — |
-
-## Implementation spec
-<components, files to touch, interfaces, data flow, error handling, how to test —
-written so writing-plans can consume it directly>
-
-## Decisions
-### Confident
-| # | Decision | Answer | Source | Rationale (file:line for `code`) |
-|---|---|---|---|---|
-### Needs you
-| # | Decision | Assumed | Why only you can decide |
+## You did not say, so I chose   (❓ needs your answer)
+| # | When | My choice | Other choices |
 |---|---|---|---|
+| 2 ❓ | <situation> | <what will happen> | <option> / <option> |
+| 3 | <situation> | <what will happen> | <option> |
 
----
-To flip a decision, re-invoke with `#<n>=<value>`. Plans copy this table verbatim.
+**Existing rules I follow:** <what will happen> (`file:line`)
+**Not included:** <what they might expect but will not get> — <why>
+<n> technical choices are only in the file: <path>
 ```
 
-## Needs-you round (same turn, right after the design)
-If there are Needs-you rows, immediately send ONE message asking about all of them.
-Each question names a concrete choice or value (never yes/no) and recommends the
-assumed value.
+- Cover every request. Put the ones you do exactly as written, such as names and formats,
+  together in one row; give a row of its own to each whose result needs spelling out.
+- Write results and choices as something they would see happen, in a concrete case: "one
+  bad line and nobody is registered", not "errors are handled atomically".
+- Order the second table with ❓ rows first. Never leave a choice out to save space or
+  hide it under "Not included": that line is for things nobody has to decide.
+- Your approach is a row like any other when another approach would change what they get
+  or be costly to switch to.
+- A choice they would never notice goes only in the file.
+- Under the table, add one line for a ❓ row whose consequences do not fit in it.
+- End by asking for the ❓ rows by number, and say any other row can be corrected too. Do
+  not repeat the options.
+- Omit a part that would be empty.
 
-When the user responds, judge each row, not the message:
-- A row given a specific value → **[confirmed]**; restate it, and if it differs from
-  the assumption re-derive dependents and re-emit only the sections that changed.
-- Accepted as recommended, or unmentioned but cheap to reverse → its assumed value,
-  marked **[confirmed by default]**.
-- Unmentioned and costly to reverse → keep the assumed value, marked **[open]**.
-- Then stop. Never ask a second round.
+## 4. Settle
+Judge the reply row by row, not as a whole:
+- Given a value, or your choice accepted → **[confirmed]**.
+- Unmentioned without ❓ → **[confirmed by default]**.
+- Unmentioned with ❓ → keep your choice, marked **[open]**.
 
-"Implement it" does not settle an **[open]** row: ask about those first, before any code.
+If a row changed, rework what depends on it and show only the changed rows, before and
+after. Never start a second round: a new choice that would need ❓ is shown as **[open]**.
+"Implement it" does not settle an **[open]** row: ask about those before any code.
 
-## Overrides
-`#<n>=<value>` arguments lock those decisions and re-derive everything else around
-them. This needs the prior decision table in context; without it, ask the user to
-restate the idea and run the full procedure.
-
-## The only stop before the design
-Ask only when no idea is stated or inferable from the conversation.
+`#<n>=<value>` corrects a row the same way. Without the earlier tables in context, ask the
+user to restate the idea. Only options in the current invocation count, not quoted or
+example text or earlier runs.
