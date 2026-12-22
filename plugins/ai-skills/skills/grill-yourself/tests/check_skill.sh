@@ -43,7 +43,20 @@ grep -qF 'file:line' "$f"                             || say "file:line evidence
 grep -qiF 'bounded' "$f"                              || say "bounded classification missing"
 grep -qiF 'architectural' "$f"                        || say "architectural classification missing"
 
+# Saving is the default: opt-out in SKILL.md, rules in the reference
+d="$here/references/docs.md"
+grep -qF -- '--no-docs' "$f"                          || say "--no-docs opt-out missing"
+grep -qF 'references/docs.md' "$f"                    || say "SKILL.md must link references/docs.md"
+if [ -f "$d" ]; then
+  for k in "docs/superpowers/specs/" "CONTEXT.md" "docs/adr/" "[open]" "domain-modeling"; do
+    grep -qF "$k" "$d" || say "references/docs.md missing: $k"
+  done
+else
+  say "references/docs.md missing"
+fi
+
 # Removed features must be gone
+grep -rqi 'council' "$f" "$here/references"           && say "stale council reference still present"
 for bad in "--viz" "safety cap" "Unresolved areas" "Self-check" "grill-viz" "20 decisions"; do
   grep -qF -- "$bad" "$f" && say "stale reference still present: $bad"
 done

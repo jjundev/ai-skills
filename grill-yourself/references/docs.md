@@ -1,0 +1,45 @@
+# Saving the design
+
+Applies to every `/grill-yourself` run except one invoked with `--no-docs`. The
+invocation is the permission to write the files below and nothing else: no source code,
+no other docs, no commit.
+
+`ROOT` is the git repository root, or the working directory outside a repository.
+
+## Design file: always
+Write it right after emitting the design in chat and before sending the Needs-you
+questions, so the record survives an unanswered round.
+
+- Path: `ROOT/docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, with today's date
+  and a short kebab-case topic. If the project already keeps design docs elsewhere, use
+  that place.
+- Content: the design exactly as emitted, decision table included. Leave out the
+  questions and other chat.
+- If that path holds a different design, add `-2`, `-3`… to the name. Never overwrite it.
+- After the reply, edit the same file: add each row's marker (`[confirmed]`,
+  `[confirmed by default]`, `[open]`) and replace the sections that changed.
+- `#<n>=<value>` on a design saved earlier updates that file, not a new one.
+- `--docs` with no idea saves the latest design in the conversation as it stands,
+  without redoing it.
+
+## Glossary and ADRs: only when earned
+Read [domain-modeling](../../domain-modeling/SKILL.md) for where these files live and
+what qualifies. It assumes a live interview; here, apply its tests yourself and do not
+ask or offer. Most small changes earn neither file.
+
+Write them once the round is over: after the reply, or right after the design file when
+there are no Needs-you rows.
+
+- `CONTEXT.md`: only domain terms this design settled or sharpened. Definitions, no
+  implementation details. Keep existing entries; if one conflicts with the design, say
+  so in chat instead of rewriting it.
+- `docs/adr/`: one ADR per decision that is hard to reverse, surprising without context,
+  and a real trade-off, all three. Follow the numbering and format already there;
+  otherwise `0001-<slug>.md` with context, decision, alternatives and consequences.
+- An **[open]** row never becomes an ADR or a glossary entry. It stays in the design file.
+
+If domain-modeling is not installed, save the design file only and say so.
+
+## Report
+End the message that follows each write with the paths written or updated. If a write
+fails, give the reason and leave the design in chat.

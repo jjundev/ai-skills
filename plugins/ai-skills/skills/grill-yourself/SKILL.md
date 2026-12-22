@@ -4,17 +4,18 @@ description: >-
   Turn a vague feature idea into a concrete, implementable design without a
   back-and-forth interview. Pose every design question yourself and answer it with
   your recommended choice; ask the user only once, at the end, about the guesses the
-  codebase cannot confirm. Read-only. Invoke explicitly with /grill-yourself.
+  codebase cannot confirm. Never touches code; saves the design as Markdown unless
+  --no-docs. Invoke explicitly with /grill-yourself.
 disable-model-invocation: true
 ---
 
-Only a current invocation argument `--council` activates
-[question advice](references/council-questions.md); read it then. Quoted/example
-text and prior invocations do not activate it. Otherwise use the procedure below.
+Each run also saves the design as Markdown: read [saving](references/docs.md) first and
+follow it. Only a current invocation argument `--no-docs` turns that off; quoted/example
+text and prior invocations do not.
 
 ## Read-only
-Never edit project code or docs. Explore with read-only tools (Bash for inspection
-only). The design goes in chat; write it to a file only if the user explicitly asks.
+Never edit project code. The only files you may write are the docs that saving allows;
+with `--no-docs`, none. Explore with read-only tools (Bash for inspection only).
 A finished design is not a green light: implementation starts only when the user says
 so, in a later turn.
 
@@ -26,15 +27,13 @@ so, in a later turn.
 2. **Explore, then classify.** Read the code the change touches. Classify out loud:
    **bounded** (changes a flow that already exists in the repo) or **architectural**
    (new subsystem, new interfaces, or nothing existing to change). When in doubt,
-   architectural. In council mode, apply question advice to unresolved intent now.
+   architectural.
 3. **Pick an approach** (architectural only). Lay out 2–3 materially different
-   approaches in a table, choose one with a one-line reason. In council mode, apply
-   question advice before adopting decision #0
+   approaches in a table, choose one with a one-line reason. It is decision #0
    (value = the option letter). Bounded work skips this section.
 4. **Resolve decisions in dependency order.** Take the unresolved decision whose
    reversal would change the most others, answer it with your recommendation and a
-   one-line rationale, then its dependents. In council mode, apply question advice
-   before adopting each answer. Prefer reading code over reasoning. Cosmetic leaf
+   one-line rationale, then its dependents. Prefer reading code over reasoning. Cosmetic leaf
    details get defaults in the spec, not table rows. Stop when an implementer could
    build without asking anything else.
 5. **Tag each decision's source, then bucket it.** `code`: the cited `file:line` rules
@@ -42,11 +41,10 @@ so, in a later turn.
    - **Confident** — `code`, `user`, or a `default` that is cheap to reverse.
    - **Needs you** — a `default` that is costly to reverse, or a guess only the user
      can confirm: product direction, priorities, deadlines, business rules.
-6. **Emit the design** in the format below, then run the Needs-you round.
+6. **Emit the design** in chat in the format below, save it, then run the Needs-you round.
 
 ## Output format
 Match the language of the conversation, headings and labels included.
-Attempted council advice goes inside Decisions before Confident.
 
 ```
 # <Title>
