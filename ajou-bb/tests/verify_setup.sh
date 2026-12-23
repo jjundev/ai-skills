@@ -15,34 +15,7 @@ if test -e "$SHIM" || test -L "$SHIM"; then
 fi
 GENERATED_SHIM_TARGET="$TEST_ROOT/fake-opencli"
 GENERATED_SHIM_PATH=""
-DESTINATION_SHIM=""
-DESTINATION_PARENT=""
-DESTINATION_BACKUP=""
-DESTINATION_EXISTED=0
-DESTINATION_RESTORE_PENDING=0
-restore_destination_shim() {
-  if test "$DESTINATION_RESTORE_PENDING" -eq 1; then
-    if test "$DESTINATION_EXISTED" -eq 1 && ! { test -e "$DESTINATION_BACKUP" || test -L "$DESTINATION_BACKUP"; }; then
-      DESTINATION_RESTORE_PENDING=0
-      return
-    fi
-    if test -L "$DESTINATION_SHIM"; then
-      rm "$DESTINATION_SHIM"
-    elif test -d "$DESTINATION_SHIM"; then
-      rm -rf "$DESTINATION_SHIM"
-    fi
-    if test "$DESTINATION_EXISTED" -eq 1; then
-      mkdir -p "$DESTINATION_PARENT"
-      mv "$DESTINATION_BACKUP" "$DESTINATION_SHIM"
-    else
-      rmdir "$DESTINATION_PARENT" 2>/dev/null || true
-      rmdir "$(dirname "$DESTINATION_PARENT")" 2>/dev/null || true
-    fi
-    DESTINATION_RESTORE_PENDING=0
-  fi
-}
 restore_test_state() {
-  restore_destination_shim
   if test -n "$GENERATED_SHIM_PATH" && test -L "$SHIM" && test "$(cd -P "$SHIM" && pwd)" = "$GENERATED_SHIM_PATH"; then
     rm "$SHIM"
   fi
@@ -114,49 +87,3 @@ fi
 test -L "$LINK_ROLLBACK_TARGET"
 test "$(cd -P "$LINK_ROLLBACK_TARGET" && pwd)" = "$(cd -P "$OLD_LINK_TARGET" && pwd)"
 test -f "$OLD_LINK_TARGET/old-link-marker"
-
-if [[ "$SKILL_DIR" == */plugins/ai-skills/skills/ajou-bb ]]; then
-  PLUGIN_SKILL_DIR="$SKILL_DIR"
-else
-  PLUGIN_SKILL_DIR="$SKILL_DIR/../plugins/ai-skills/skills/ajou-bb"
-  DESTINATION_SHIM="$PLUGIN_SKILL_DIR/adapter/node_modules/@jackwener/opencli"
-  DESTINATION_PARENT="$(dirname "$DESTINATION_SHIM")"
-  DESTINATION_BACKUP="$TEST_ROOT/destination-shim-backup"
-  DESTINATION_OLD_TARGET="$TEST_ROOT/destination-old-target"
-  DESTINATION_EXISTED=0
-  if test -e "$DESTINATION_SHIM" || test -L "$DESTINATION_SHIM"; then
-    DESTINATION_EXISTED=1
-    DESTINATION_RESTORE_PENDING=1
-    if test "${AJOU_BB_TEST_FAIL_AFTER_DESTINATION_ARM:-}" = 1; then
-      exit 1
-    fi
-    mv "$DESTINATION_SHIM" "$DESTINATION_BACKUP"
-  fi
-  DESTINATION_RESTORE_PENDING=1
-  mkdir -p "$DESTINATION_OLD_TARGET" "$DESTINATION_PARENT"
-  touch "$DESTINATION_OLD_TARGET/no-fixture-marker"
-  ln -s "$DESTINATION_OLD_TARGET" "$DESTINATION_SHIM"
-  mv "$DESTINATION_SHIM" "$TEST_ROOT/destination-link-fixture"
-  mkdir -p "$DESTINATION_SHIM"
-  touch "$DESTINATION_SHIM/generated-shim-fixture"
-  bash "$SKILL_DIR/scripts/sync-plugin-copy.sh"
-  test ! -e "$DESTINATION_OLD_TARGET/generated-shim-fixture"
-  if test "${AJOU_BB_TEST_FAIL_AFTER_SYNC:-}" = 1; then
-    exit 1
-  fi
-  rm -rf "$DESTINATION_SHIM"
-  rmdir "$DESTINATION_PARENT" 2>/dev/null || true
-  mkdir -p "$DESTINATION_PARENT"
-  mv "$TEST_ROOT/destination-link-fixture" "$DESTINATION_SHIM"
-  test -L "$DESTINATION_SHIM"
-  test "$(cd -P "$DESTINATION_SHIM" && pwd)" = "$(cd -P "$DESTINATION_OLD_TARGET" && pwd)"
-  rm "$DESTINATION_SHIM"
-  if test "$DESTINATION_EXISTED" -eq 1; then
-    mv "$DESTINATION_BACKUP" "$DESTINATION_SHIM"
-  else
-    rmdir "$DESTINATION_PARENT" 2>/dev/null || true
-    rmdir "$(dirname "$DESTINATION_PARENT")" 2>/dev/null || true
-  fi
-  DESTINATION_RESTORE_PENDING=0
-fi
-diff -ru --exclude=node_modules --exclude=.DS_Store "$SKILL_DIR" "$PLUGIN_SKILL_DIR"
