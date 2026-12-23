@@ -17,6 +17,15 @@ round and the message can name the path.
   1. The message as sent, tables included, without the closing request for answers.
   2. **Implementation spec**: components, files to touch, interfaces, data flow, error
      handling, how to test. Written so writing-plans can consume it directly.
+     - **Execution note (only when context load is non-trivial):** If the change involves
+       broad exploration, multiple independent units, or verbose test/build output, add
+       2–4 advisory lines on what is better kept in main (coordination, integration, final
+       check) vs. offloaded to subagents (point to the files/tests above instead of
+       repeating them; or hand off the saved design file to one subagent if the
+       implementing session is already heavy). Specify short summaries only (changed
+       files, pass/fail, key errors — no raw logs), no parallel file-editing subagents
+       without isolated workspaces, and an inline fallback using file/tail output when no
+       subagent tool is available. Omit this note for small inline changes.
   3. **Technical choices**: the ones left out of chat, as `# | Choice | Answer | Why`,
      with `file:line` where code decided. Continue the chat numbering, so `#<n>=<value>`
      works on them too.
