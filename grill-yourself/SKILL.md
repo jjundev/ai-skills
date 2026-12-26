@@ -20,6 +20,7 @@ only if there is no idea to work from.
 ## 1. Design
 Read the code the change touches and design it as you normally would. If the request
 bundles independent systems, design the first and list the others as not included. With
+`--vertical`, read [problem framing](references/vertical.md) before designing; with
 `--lateral`, read [outside ideas](references/lateral.md) before settling big choices.
 
 ## 2. Sweep

@@ -67,6 +67,18 @@ else
   say "references/lateral.md missing"
 fi
 
+# Problem framing is opt-in: flag in SKILL.md, rules in the reference
+v="$here/references/vertical.md"
+grep -qF -- '--vertical' "$f"                         || say "--vertical option missing"
+grep -qF 'references/vertical.md' "$f"                || say "SKILL.md must link references/vertical.md"
+if [ -f "$v" ]; then
+  for k in "vertical/SKILL.md" "### Vertical" "❓" "#<n>=<value>" "[미확인]"; do
+    grep -qF -- "$k" "$v" || say "references/vertical.md missing: $k"
+  done
+else
+  say "references/vertical.md missing"
+fi
+
 # Removed features must be gone
 grep -rqi 'council' "$f" "$here/references"           && say "stale council reference still present"
 for bad in "--viz" "safety cap" "Unresolved areas" "Self-check" "grill-viz" "20 decisions" "Needs you" "Needs-you" "### Confident"; do
