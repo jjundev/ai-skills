@@ -308,3 +308,87 @@ test('readPosts runs sequentially, continues on NOT_FOUND, and aborts immediatel
     assert.equal(mixed.results[0].error.code, 'NOT_FOUND');
     assert.equal(mixed.results[1].ok, true);
 });
+
+// ---------- challenge detection ----------
+
+const POST_URL = 'https://gall.dcinside.com/board/view/?id=shaving&no=39837';
+const viewMentioning = (html) => fixture('view-general.html').replace(/(<div\b[^>]*\sclass="write_div\b[^>]*>)/, `$1${html}`);
+
+for (const [label, html] of [
+    ['a link to challenges.cloudflare.com', '<a href="https://challenges.cloudflare.com/turnstile">challenges.cloudflare.com 뭐임</a>'],
+    ['the text cf-browser-verification', '<p>cf-browser-verification 왜 뜸</p>'],
+    ['quoted challenge-form markup', '<p>&lt;form id="challenge-form"&gt;</p>'],
+    ['a <title> element reading Just a moment...', '<svg><title>Just a moment...</title></svg>'],
+    ["Cloudflare's challenge-platform script", '<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>'],
+]) {
+    test(`readPost reads a normal post containing ${label}`, async () => {
+        const body = viewMentioning(html);
+        assert.notEqual(body, fixture('view-general.html'));
+        stubFetch([[() => true, { body }]]);
+        const rows = await dc.readPost(POST_URL, { commentLimit: 0 });
+        assert.equal(rows[0].type, 'POST');
+        assert.match(rows[0].content, /본론만 간다/);
+    });
+}
+
+test('listGallery reads a list whose post title mentions Cloudflare markers', async () => {
+    const body = fixture('list-general.html').replace('이거 이즈미', 'challenges.cloudflare.com cf-browser-verification 이거 이즈미');
+    assert.notEqual(body, fixture('list-general.html'));
+    stubFetch([[() => true, { body }]]);
+    assert.match((await dc.listGallery('shaving'))[0].title, /^challenges\.cloudflare\.com/);
+});
+
+test('challenge pages are recognised by header, or by page title without it, even on HTTP 200', async () => {
+    for (const reply of [
+        { headers: { 'cf-mitigated': 'challenge' }, body: '<title>잠시만 기다리십시오…</title>' },
+        { body: '<html><head><title>Just a moment...</title></head></html>' },
+    ]) {
+        stubFetch([[() => true, reply]]);
+        await assert.rejects(dc.readPost(POST_URL), { code: 'BLOCKED', message: /Cloudflare anti-bot challenge/ });
+        await assert.rejects(dc.listGallery('shaving'), { code: 'BLOCKED', message: /Cloudflare anti-bot challenge/ });
+    }
+});
+
+// ---------- blocked comments keep what was read ----------
+
+for (const [label, reply] of [
+    ['HTTP 403 with JSON', { status: 403, body: '{"comments":[]}' }],
+    ['HTTP 429 with JSON', { status: 429, body: '{"comments":[]}' }],
+    ['a cf-mitigated header', { headers: { 'cf-mitigated': 'challenge' }, body: '{"comments":[]}' }],
+    ['non-JSON text', { body: '정상적인 접근이 아닙니다.' }],
+    ['an empty reply', { body: '' }],
+]) {
+    test(`readPost reports BLOCKED and attaches the body when comments return ${label}`, async () => {
+        stubFetch([
+            [(u, i) => i.method === 'POST', reply],
+            [() => true, { body: fixture('view-general.html') }],
+        ]);
+        await assert.rejects(dc.readPost(POST_URL), (error) => {
+            assert.equal(error.code, 'BLOCKED');
+            assert.deepEqual(error.partialRows.map((r) => r.type), ['POST']);
+            assert.match(error.partialRows[0].content, /본론만 간다/);
+            return true;
+        });
+    });
+}
+
+test('readPost attaches the body when the comment token is missing', async () => {
+    stubFetch([[() => true, { body: fixture('view-general.html').replaceAll('e_s_n_o', 'gone') }]]);
+    await assert.rejects(dc.readPost(POST_URL), (error) => error.code === 'BLOCKED' && error.partialRows.length === 1);
+    assert.equal(calls.length, 1);
+});
+
+test('readPosts keeps comments received before a block on a later comment page', async () => {
+    stubFetch([
+        [(u, i) => i.method === 'POST' && String(i.body).includes('comment_page=1'), { body: fixture('comments.json') }],
+        [(u, i) => i.method === 'POST', { status: 403, body: '{"comments":[]}' }],
+        [() => true, { body: fixture('view-general.html') }],
+    ]);
+    const output = await dc.readPosts([POST_URL, 'https://gall.dcinside.com/board/view/?id=shaving&no=2'], { commentLimit: 50 });
+    assert.equal(output.blocked, true);
+    assert.equal(output.error.code, 'BLOCKED');
+    assert.equal(output.results.length, 1);
+    assert.equal(output.results[0].partial, true);
+    assert.equal(output.results[0].rows.length, 1 + 4);
+    assert.equal(calls.some((c) => c.url.includes('no=2')), false);
+});

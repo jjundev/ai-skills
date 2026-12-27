@@ -14,6 +14,7 @@ const DEFAULT_HEADERS = {
 const GALLERY_ID = /^[A-Za-z0-9_]{1,64}$/;
 const PATH_PREFIX = { G: '', M: '/mgallery', MI: '/mini' };
 const MAX_COMMENT_PAGES = 20;
+const POST_HEAD = /<div\b[^>]*\sclass="gallview_head\b/i;
 
 // Mutable so tests can drop the delays to zero.
 export const timing = { gapMs: 1000, retryDelayMs: 1000 };
@@ -23,6 +24,9 @@ export class DcError extends Error {
         super(message);
         this.name = 'DcError';
         this.code = code; // ARG | EMPTY | NOT_FOUND | AUTH | BLOCKED | NETWORK
+        // Set by readPost when the body was read but its comments were then blocked:
+        // the POST row plus any comments already received.
+        this.partialRows = null;
     }
 }
 
@@ -190,7 +194,7 @@ export function parseListHtml(html, { includeNotices = false } = {}) {
 }
 
 export function parseViewHtml(html) {
-    const headStart = html.search(/<div\b[^>]*\sclass="gallview_head\b/i);
+    const headStart = html.search(POST_HEAD);
     if (headStart < 0) return null;
     const head = balancedDiv(html, headStart);
     const title = htmlToText(head.match(/<span class="title_subject">([\s\S]*?)<\/span>/i)?.[1]);
@@ -294,14 +298,16 @@ async function send(url, init) {
     return { status: response.status, location: response.headers.get('location'), headers, body: await response.text() };
 }
 
+const hasChallengeHeader = (response) => String(response?.headers?.['cf-mitigated'] ?? '').toLowerCase() === 'challenge';
+
+// Cloudflare documents `cf-mitigated: challenge` as the signal. The page text is only a
+// fallback, and posts can quote any Cloudflare string or markup, so accept nothing but the
+// page's own <title>, and never on a page that carries a DCInside post header.
 export function isChallengeResponse(response) {
-    const headers = response?.headers ?? {};
-    if (String(headers['cf-mitigated'] ?? '').toLowerCase() === 'challenge') return true;
+    if (hasChallengeHeader(response)) return true;
     const body = String(response?.body ?? '');
-    return /challenges\.cloudflare\.com/i.test(body)
-        || /<title>\s*Just a moment\.\.\.\s*<\/title>/i.test(body)
-        || /id=["']challenge-form["']/i.test(body)
-        || /cf-browser-verification/i.test(body);
+    const pageTitle = body.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
+    return pageTitle.trim().toLowerCase() === 'just a moment...' && !POST_HEAD.test(body);
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -378,6 +384,11 @@ export async function fetchCommentPage({ galleryId, postId, gallType, esno, refe
         body,
         headers: { 'X-Requested-With': 'XMLHttpRequest', Referer: referer },
     });
+    // A refusal can still carry valid JSON, which would read as "no comments".
+    if (hasChallengeHeader(response)) {
+        throw new DcError('BLOCKED', `Cloudflare anti-bot challenge (HTTP ${response.status}) on the comment API`);
+    }
+    if (response.status !== 200) throw new DcError('BLOCKED', `Comment API returned HTTP ${response.status}`);
     try {
         return JSON.parse(response.body);
     } catch {
@@ -402,6 +413,10 @@ export async function listGallery(galleryId, options = {}) {
     return rows.slice(0, limit);
 }
 
+const isBlock = (error) => error instanceof DcError && (error.code === 'BLOCKED' || error.code === 'AUTH');
+
+// Returns the POST row followed by comment rows. Throws rather than return an incomplete
+// post; if the block came after the body was read, the error carries `partialRows`.
 export async function readPost(postUrl, options = {}) {
     const { galleryId, postId, galleryType } = parsePostUrl(postUrl);
     const commentLimit = requireBoundedInteger(options.commentLimit, 20, 0, 50, 'comment-limit');
@@ -429,14 +444,26 @@ export async function readPost(postUrl, options = {}) {
         recommendations: view.recommendations, url,
     }];
     if (commentLimit === 0) return rows;
-    if (!view.esno) throw new DcError('BLOCKED', `Comment token (e_s_n_o) missing on ${url}`);
 
+    try {
+        if (!view.esno) throw new DcError('BLOCKED', `Comment token (e_s_n_o) missing on ${url}`);
+        await appendComments(rows, {
+            galleryId, postId, gallType: view.gallType || galleryTypeFromPath(response.url.pathname),
+            esno: view.esno, referer: url,
+        }, { commentLimit, truncate });
+    } catch (error) {
+        if (isBlock(error)) error.partialRows = rows;
+        throw error;
+    }
+    return rows;
+}
+
+// Pushes onto `rows` as pages arrive, so a block on a later page keeps the earlier ones.
+async function appendComments(rows, target, { commentLimit, truncate }) {
+    const { postId, referer: url } = target;
     const seen = new Set();
     for (let page = 1; page <= MAX_COMMENT_PAGES && rows.length - 1 < commentLimit; page += 1) {
-        const data = await fetchCommentPage({
-            galleryId, postId, gallType: view.gallType || galleryTypeFromPath(response.url.pathname),
-            esno: view.esno, referer: url, page,
-        });
+        const data = await fetchCommentPage({ ...target, page });
         // Count unseen raw ids (deleted ones included) so a page of only deleted
         // comments does not end paging early; ads carry no id and never count.
         let fresh = 0;
@@ -458,7 +485,17 @@ export async function readPost(postUrl, options = {}) {
         }
         if (fresh === 0) break;
     }
-    return rows;
+}
+
+// Output for a run cut short by a block. A post whose body was read before the block is
+// kept as a last entry marked `partial`; null when there is nothing to keep.
+export function blockedOutput(url, error, results = []) {
+    if (!isBlock(error)) return null;
+    const summary = { code: error.code, message: error.message };
+    const kept = error.partialRows
+        ? [...results, { url, ok: true, partial: true, error: summary, rows: error.partialRows }]
+        : results;
+    return kept.length === 0 ? null : { blocked: true, error: summary, results: kept };
 }
 
 // Read multiple posts sequentially in one process so timing.gapMs is respected,
@@ -477,13 +514,10 @@ export async function readPosts(postUrls, options = {}) {
             const rows = await readPost(url, options);
             results.push({ url, ok: true, rows });
         } catch (error) {
-            if (error instanceof DcError && (error.code === 'BLOCKED' || error.code === 'AUTH')) {
-                if (results.length === 0) throw error;
-                return {
-                    blocked: true,
-                    error: { code: error.code, message: error.message },
-                    results,
-                };
+            if (isBlock(error)) {
+                const output = blockedOutput(url, error, results);
+                if (!output) throw error;
+                return output;
             }
             const code = error instanceof DcError ? error.code : 'NETWORK';
             results.push({ url, ok: false, error: { code, message: error?.message ?? String(error) } });
