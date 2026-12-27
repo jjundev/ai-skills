@@ -8,7 +8,8 @@ no other docs, no commit.
 
 ## Design file: always
 Write it before sending the message with the tables, so the record survives an unanswered
-round and the message can name the path.
+round and the message can name the path. Then apply [review](review.md) and correct the
+file before sending the message.
 
 - Path: `ROOT/docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, with today's date
   and a short kebab-case topic. If the project already keeps design docs elsewhere, use

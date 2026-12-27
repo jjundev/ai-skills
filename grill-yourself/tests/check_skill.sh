@@ -79,6 +79,17 @@ else
   say "references/vertical.md missing"
 fi
 
+# Design review: rules in the reference, reached from docs.md
+r="$here/references/review.md"
+grep -qF '](review.md)' "$d"                          || say "references/docs.md must link review.md"
+if [ -f "$r" ]; then
+  for k in "--review" "--no-review" "--no-docs" "### Review" "❓" "file:line" "second use" "strongest" "how you checked it" "not an independent review"; do
+    grep -qF -- "$k" "$r" || say "references/review.md missing: $k"
+  done
+else
+  say "references/review.md missing"
+fi
+
 # Removed features must be gone
 grep -rqi 'council' "$f" "$here/references"           && say "stale council reference still present"
 for bad in "--viz" "safety cap" "Unresolved areas" "Self-check" "grill-viz" "20 decisions" "Needs you" "Needs-you" "### Confident"; do
