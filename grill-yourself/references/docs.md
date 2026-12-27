@@ -17,6 +17,20 @@ round and the message can name the path.
   1. The message as sent, tables included, without the closing request for answers.
   2. **Implementation spec**: components, files to touch, interfaces, data flow, error
      handling, how to test. Written so writing-plans can consume it directly.
+     - **Review Focus (always):** Up to five inputs or failure modes the request implies
+       but the tests above miss, most harmful first, one line each: condition → expected
+       behavior → the test or check that pins it. When an owner might want a different
+       behavior, it is also a row in the second table. Never pad; if you checked and found
+       none, write "none found". Whoever implements reads the design file, not this one, so
+       close the section with these two instructions ("this file" in them is the design
+       file). Leave out the first only when nothing will behave differently, such as a typo
+       fix; a new command or option always keeps it, however small.
+       - Implementing straight from this file: add every test listed here. Before reporting
+         the work done, the main session has one fresh reviewer check the whole diff against
+         this file, Review Focus first, then fixes what would hurt a user. With no subagent
+         tool, review it yourself and say so.
+       - Writing a plan first: start the plan's Review Focus from this list. The user
+         still chooses the execution method, and that method's own reviews apply instead.
      - **Execution note (only when context load is non-trivial):** If the change involves
        broad exploration, multiple independent units, or verbose test/build output, add
        2–4 advisory lines on what is better kept in main (coordination, integration, final

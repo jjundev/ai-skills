@@ -48,7 +48,7 @@ d="$here/references/docs.md"
 grep -qF -- '--no-docs' "$f"                          || say "--no-docs opt-out missing"
 grep -qF 'references/docs.md' "$f"                    || say "SKILL.md must link references/docs.md"
 if [ -f "$d" ]; then
-  for k in "docs/superpowers/specs/" "CONTEXT.md" "docs/adr/" "[open]" "domain-modeling" "Implementation spec" "Execution note" "Technical choices"; do
+  for k in "docs/superpowers/specs/" "CONTEXT.md" "docs/adr/" "[open]" "domain-modeling" "Implementation spec" "Execution note" "Review Focus" "none found" "fresh reviewer" "Technical choices"; do
     grep -qF "$k" "$d" || say "references/docs.md missing: $k"
   done
 else
