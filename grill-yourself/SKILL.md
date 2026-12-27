@@ -40,9 +40,9 @@ rows one answer would settle. Past about six ❓, keep those with the most at st
 capacity is the owner's rule to set, so ask.
 
 ## 3. Show
-Save the design first, as [saving](references/docs.md) says. With `--no-docs`, save nothing
-and end the message with a short implementation spec instead. Then send one message,
-headings and labels in the user's language:
+Save and review the design first, as [saving](references/docs.md) says. With `--no-docs`,
+save nothing and end the message with a short implementation spec instead. Then send one
+message, headings and labels in the user's language:
 
 ```
 <One sentence: what gets built and for whom.>
