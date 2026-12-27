@@ -3,8 +3,10 @@
 //   node dc.mjs list <galleryId> [--search K] [--recommend] [--page N] [--limit N] ...
 //   node dc.mjs read <postUrl> [<postUrl> ...] [--comment-limit N] [--content-limit N]
 // Prints JSON on stdout. On failure prints {"error":{code,message}} on stderr.
+// If a block (exit 5) comes after something was read, stdout gets {blocked,error,results}
+// instead; a post whose comments are incomplete is marked `partial` there.
 import { parseArgs } from 'node:util';
-import { DcError, listGallery, readPost, readPosts } from '../adapter/http.js';
+import { DcError, blockedOutput, listGallery, readPost, readPosts } from '../adapter/http.js';
 
 const EXIT_CODES = { ARG: 2, EMPTY: 3, NOT_FOUND: 4, AUTH: 5, BLOCKED: 5, NETWORK: 1 };
 
@@ -62,7 +64,15 @@ async function run([command, ...args]) {
             commentLimit: values['comment-limit'],
             contentLimit: values['content-limit'],
         };
-        if (targets.length === 1) return readPost(target, options);
+        if (targets.length === 1) {
+            try {
+                return await readPost(target, options);
+            } catch (error) {
+                const output = blockedOutput(target, error);
+                if (!output) throw error;
+                return output;
+            }
+        }
         return readPosts(targets, options);
     }
     throw new DcError('ARG', USAGE);
